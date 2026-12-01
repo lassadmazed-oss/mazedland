@@ -73,6 +73,16 @@ import { DEFAULT_RAIL_OPTIONS, HOME_TYPE_RAILS, type HomeRailKey, type HomeRailO
  * all — is decided in `./rails.ts`.
  */
 
+/** The rows of published_counts_by_governorate (0233) as { governorate: count }. */
+export function governorateCounts(rows: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const r of Array.isArray(rows) ? (rows as { governorate?: unknown; n?: unknown }[]) : []) {
+    const n = Number(r.n);
+    if (typeof r.governorate === "string" && r.governorate && Number.isFinite(n) && n > 0) out[r.governorate] = n;
+  }
+  return out;
+}
+
 export type HomeListingRow = {
   id: string;
   title: string;
@@ -226,17 +236,11 @@ export const getHomeFeed = unstable_cache(
           .gte("published_at", weekStart),
       ),
       // How many annonces each governorate has online, for the home page's
-      // map. One short column per annonce, counted here (PostgREST has no
-      // GROUP BY); 5 000 is far above the catalogue, and the count is a
-      // picture of where the annonces are, not a report.
-      timed(
-        "q4 govs(5000)",
-        sb
-          .from("listings")
-          .select("governorate")
-          .eq("status", "published")
-          .limit(5000),
-      ),
+      // map: one row per governorate, counted in SQL (0233). It used to read
+      // one row per annonce, and PostgREST stops at 1 000 rows whatever the
+      // limit asked: with 2 515 online the map showed six governorates adding
+      // up to exactly 1 000, without Tunis (2026-12-01).
+      timed("q4 govs", sb.rpc("published_counts_by_governorate")),
       on.has("mostViewed")
         ? timed(
             `q5 mostViewed(${size + 4})`,
@@ -320,10 +324,7 @@ export const getHomeFeed = unstable_cache(
       ),
       bestValue,
       newThisWeek: newWeekRes.count ?? 0,
-      govCounts: ((govRes.data ?? []) as { governorate: string | null }[]).reduce<Record<string, number>>((acc, r) => {
-        if (r.governorate) acc[r.governorate] = (acc[r.governorate] ?? 0) + 1;
-        return acc;
-      }, {}),
+      govCounts: governorateCounts(govRes.data),
     };
   },
   ["home-feed"],
