@@ -91,7 +91,7 @@ describe("isForeignNoise", () => {
   });
 
   it("keeps the site's own errors", () => {
-    expect(isForeignNoise("Uncaught Error: Minified React error #418; visit https://react.dev/errors/418")).toBe(false);
+    expect(isForeignNoise("Uncaught Error: Minified React error #423; visit https://react.dev/errors/423")).toBe(false);
     expect(isForeignNoise("TypeError: Cannot read properties of null (reading 'name')")).toBe(false);
     expect(isForeignNoise("GPUInitializationError: WebGL2 is required to display this map.")).toBe(false);
     // A real script error that says what went wrong is not « Script error. ».
@@ -103,5 +103,23 @@ describe("isForeignNoise", () => {
     expect(isForeignNoise(null)).toBe(false);
     expect(isForeignNoise(42)).toBe(false);
     expect(isForeignNoise("")).toBe(false);
+  });
+});
+
+describe("hydration text mismatches and extensions (2026-12-02)", async () => {
+  const { isExtensionStack, isForeignNoise } = await import("./noise");
+  it("drops React #418, the text twin of #419", () => {
+    expect(isForeignNoise("Uncaught Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message")).toBe(true);
+    expect(isForeignNoise("Error: Minified React error #4180")).toBe(false);
+  });
+  it("drops an error raised inside a browser extension", () => {
+    expect(isExtensionStack("TypeError: Cannot read properties of undefined (reading 'M_ID')\n    at h (chrome-extension://eppiocemhmnlbhjplcgkofciiegomcon/executors/200.js:1:761)")).toBe(true);
+    expect(isExtensionStack("i: Failed to connect to MetaMask\n    at Object.connect (chrome-extension://nkbihfbeogaeaoehlefnkodbefgpgknn/scripts/inpage.js:9:5361)")).toBe(true);
+    expect(isExtensionStack("Error\n    at x (moz-extension://abc/content.js:1:1)")).toBe(true);
+  });
+  it("keeps an error raised in the site's own scripts, even with an extension further down", () => {
+    expect(isExtensionStack("TypeError: x\n    at r1 (https://www.mazed.immo/_next/static/immutable/chunks/0q.js:31:46431)\n    at y (chrome-extension://abc/a.js:1:1)")).toBe(false);
+    expect(isExtensionStack("TypeError: x")).toBe(false);
+    expect(isExtensionStack(undefined)).toBe(false);
   });
 });

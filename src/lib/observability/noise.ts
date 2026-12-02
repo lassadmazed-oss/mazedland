@@ -24,6 +24,12 @@ const FOREIGN: readonly RegExp[] = [
   // Android that also raised #418 and from Facebook's iOS browser. A server render
   // that really failed is logged on the server (instrumentation.ts), not here.
   /Minified React error #419\b/,
+  // Its twin for text (#418, « the server rendered text didn't match the client »),
+  // for the same reasons and recovered the same way: React draws that part itself.
+  // 22 in 30 days (2026-12-02) against ~11 700 page views, from Android Chrome,
+  // iPhone, Edge, a 2018 Firefox, on /fr and /ar annonces alike; never in a clean
+  // browser here. A real mismatch of ours would show on every visit, in development.
+  /Minified React error #418\b/,
   // A browser extension talking to its own page script: the page asked it something
   // (« chrome: call method ») and it never answered, or it promised an answer and the
   // channel closed first. Both come from the visitor's extensions, never from our code
@@ -46,6 +52,18 @@ const FOREIGN: readonly RegExp[] = [
  */
 export function isForeignSource(source: unknown): boolean {
   return typeof source === "string" && /^iabjs:\/\//i.test(source);
+}
+
+/**
+ * Raised inside a browser extension: the first script the stack names is the
+ * extension's own (chrome-extension://, moz-extension://, safari-web-extension://).
+ * One Windows Chrome with extensions logged six in a minute (2026-12-01): « reading
+ * 'M_ID' » from one, « Failed to connect to MetaMask » from MetaMask.
+ */
+export function isExtensionStack(stack: unknown): boolean {
+  if (typeof stack !== "string") return false;
+  const first = /(?:https?|chrome-extension|moz-extension|safari-(?:web-)?extension|iabjs):\/\/[^\s)]+/i.exec(stack);
+  return first !== null && !/^https?:/i.test(first[0]);
 }
 
 /**
