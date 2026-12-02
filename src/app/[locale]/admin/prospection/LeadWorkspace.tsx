@@ -429,7 +429,32 @@ export function LeadWorkspace(props: {
         <div role="tabpanel" className={panel(1)}>
           {warnings.doNotContact ? <p role="alert" className="rounded-xl bg-[var(--tone-bad-bg)] px-3 py-2.5 text-[13px] font-bold text-[var(--tone-bad)]">{t("work.warn.dnc")}</p> : null}
           {warnings.member ? <p className="rounded-xl bg-[var(--tone-warn-bg)] px-3 py-2.5 text-[13px] text-[var(--tone-warn)]">{t("work.warn.member", { name: warnings.member.name ?? "—" })}</p> : null}
-          {warnings.others > 0 ? <p className="rounded-xl bg-[var(--tone-warn-bg)] px-3 py-2.5 text-[13px] text-[var(--tone-warn)]">{t("work.warn.others", { n: warnings.others })}</p> : null}
+          {warnings.others > 0 ? (
+            // The colleagues' work on the same number or post, for everyone to read (2026-12-02).
+            <div role="alert" className="rounded-xl bg-[var(--tone-warn-bg)] px-3 py-2.5 text-[13px] text-[var(--tone-warn)]">
+              <p className="font-bold">{t("work.warn.others", { n: warnings.others })}</p>
+              <ul className="mt-1.5 grid gap-1">
+                {warnings.otherLeads.map((o) => (
+                  <li key={o.id} className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                    <span className="font-semibold">{o.member ?? t("work.warn.someone")}</span>
+                    <span>· {t.has(`col.${o.status}`) ? t(`col.${o.status}`) : o.status}</span>
+                    {o.createdAt ? <span>· {formatDate(o.createdAt, locale, "medium")}</span> : null}
+                    {o.listing?.reference ? <span>· <Ltr>{o.listing.reference}</Ltr></span> : null}
+                    {o.listing?.status === "published" ? (
+                      <a href={`/${locale}/annonces/${o.listing.id}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-bold underline-offset-2 hover:underline">
+                        {t("work.warn.onSite")} <ExternalLink className="size-3" />
+                      </a>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+              {lead.phone ? (
+                <a href={`/${locale}/admin/telephone?n=${encodeURIComponent(lead.phone)}`} className="mt-1.5 inline-flex items-center gap-1 font-bold underline-offset-2 hover:underline">
+                  <Phone className="size-3.5" /> {t("work.warn.byNumber")}
+                </a>
+              ) : null}
+            </div>
+          ) : null}
           {placesNote}
           {draft.questions.length > 0 && editable && !agency ? (
             <div className="rounded-2xl bg-surface-2 px-4 py-3 text-[13px]">

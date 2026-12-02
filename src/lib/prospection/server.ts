@@ -67,17 +67,30 @@ export type Warnings = {
   doNotContact: boolean;
   /** The number already has an account on Mazed Immo: the owner is a member. */
   member: { id: string; name: string | null } | null;
-  /**
-   * How many other leads hold the same number or the same post: only a count,
-   * because a member must not read what a colleague did with them.
-   */
+  /** How many other leads hold the same number or the same post. */
   others: number;
+  /**
+   * Those leads, for every member to read (2026-12-02, the owner: « let them see
+   * their colleagues' work too, so the same number is not put up twice »): who
+   * made it, where it stands, its annonce. It used to be a count only.
+   */
+  otherLeads: OtherLead[];
   /**
    * The owner's account already holds every place it may (the free ones, or its
    * agence's plan): nothing more can be put online for them, except by the
    * whole-console admin. Null when the number has no account or has room left.
    */
   full: { used: number; limit: number } | null;
+};
+
+export type OtherLead = {
+  id: string;
+  status: string;
+  createdAt: string;
+  /** The team member who made it. */
+  member: string | null;
+  /** Its annonce, once there is one. */
+  listing: { id: string; reference: string | null; status: string } | null;
 };
 
 export async function leadWarnings(
@@ -90,20 +103,56 @@ export async function leadWarnings(
     input.phone
       ? admin.from("profiles").select("id, full_name").eq("phone", input.phone).maybeSingle()
       : Promise.resolve({ data: null }),
-    input.phone ? admin.from("prospect_leads").select("id, status").eq("phone", input.phone).limit(6) : Promise.resolve({ data: [] }),
-    input.sourceUrl ? admin.from("prospect_leads").select("id, status").eq("source_url", input.sourceUrl).limit(6) : Promise.resolve({ data: [] }),
+    // The newest six of each, and the whole count for the number (a number can have eighteen).
+    input.phone
+      ? admin.from("prospect_leads").select(OTHER_LEAD_COLUMNS, { count: "exact" }).eq("phone", input.phone).order("created_at", { ascending: false }).limit(6)
+      : Promise.resolve({ data: [], count: 0 }),
+    input.sourceUrl
+      ? admin.from("prospect_leads").select(OTHER_LEAD_COLUMNS).eq("source_url", input.sourceUrl).order("created_at", { ascending: false }).limit(6)
+      : Promise.resolve({ data: [] }),
   ]);
-  const seen = new Set<string>();
-  for (const r of [...(byPhone.data ?? []), ...(byUrl.data ?? [])] as { id: string }[]) {
-    if (r.id !== input.excludeId) seen.add(r.id);
+  const seen = new Map<string, OtherLeadRow>();
+  for (const r of [...(byPhone.data ?? []), ...(byUrl.data ?? [])] as OtherLeadRow[]) {
+    if (r.id !== input.excludeId) seen.set(r.id, r);
   }
+  const otherLeads = await describeOtherLeads(admin, [...seen.values()]);
+  // The number's whole count, less this lead itself when it holds the number.
+  const phoneCount = Number((byPhone as { count?: number | null }).count ?? 0);
+  const others = Math.max(seen.size, input.excludeId && input.phone ? phoneCount - 1 : phoneCount);
   const m = member.data as { id: string; full_name: string | null } | null;
   let full: Warnings["full"] = null;
   if (m) {
     const room = await accountAllowance(admin, m.id, (await getSettings()).free_listing_limit, input.listingId ?? undefined);
     if (room.left <= 0) full = { used: room.used, limit: room.limit };
   }
-  return { doNotContact: dnc, member: m ? { id: m.id, name: m.full_name } : null, others: seen.size, full };
+  return { doNotContact: dnc, member: m ? { id: m.id, name: m.full_name } : null, others, otherLeads, full };
+}
+
+const OTHER_LEAD_COLUMNS = "id, status, created_at, created_by, listing_id";
+type OtherLeadRow = { id: string; status: string; created_at?: string | null; created_by?: string | null; listing_id?: string | null };
+
+/** The other leads with their member's name and their annonce, newest first. */
+async function describeOtherLeads(admin: Admin, rows: OtherLeadRow[]): Promise<OtherLead[]> {
+  if (rows.length === 0) return [];
+  const memberIds = [...new Set(rows.map((r) => r.created_by).filter((v): v is string => !!v))];
+  const listingIds = [...new Set(rows.map((r) => r.listing_id).filter((v): v is string => !!v))];
+  const [members, listings] = await Promise.all([
+    memberIds.length ? admin.from("profiles").select("id, full_name").in("id", memberIds) : Promise.resolve({ data: [] }),
+    listingIds.length ? admin.from("listings").select("id, reference, status").in("id", listingIds) : Promise.resolve({ data: [] }),
+  ]);
+  const names = new Map<string, string | null>();
+  for (const p of (Array.isArray(members.data) ? members.data : []) as { id: string; full_name: string | null }[]) names.set(p.id, p.full_name);
+  const byId = new Map<string, { id: string; reference: string | null; status: string }>();
+  for (const l of (Array.isArray(listings.data) ? listings.data : []) as { id: string; reference: string | null; status: string }[]) byId.set(l.id, l);
+  return rows
+    .map((r) => ({
+      id: r.id,
+      status: r.status,
+      createdAt: r.created_at ?? "",
+      member: r.created_by ? (names.get(r.created_by) ?? null) : null,
+      listing: r.listing_id ? (byId.get(r.listing_id) ?? null) : null,
+    }))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
 // ── Reading the post ────────────────────────────────────────────────────────
