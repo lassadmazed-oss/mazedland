@@ -9149,6 +9149,7 @@
     "openAgency": "Ouvrir l'agence",
     "listings": "{count, plural, =0 {Aucune annonce} one {# annonce} other {# annonces}}",
     "listingsHint": "« Ouvrir » affiche la fiche de l'annonce avec ses actions : Vendu / Loué, Archiver, Prolonger, Supprimer.",
+    "listingsHintTeam": "Pour marquer une annonce vendue ou la retirer, demandez à un admin : « Sur le site » montre l'annonce telle que les visiteurs la voient.",
     "noListings": "Aucune annonce, ni à son compte ni à ce numéro.",
     "priceOnRequest": "Prix sur demande",
     "perMonth": "/ mois",

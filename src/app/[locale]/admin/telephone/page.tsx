@@ -25,7 +25,8 @@ export async function generateMetadata() {
  * annonce — and take one down when it is sold »). One number, one card: the
  * accounts, the agence, every annonce in any status (each opens its panel,
  * where « Vendu », « Archiver »… are), the Prospection leads. Any member opens
- * the page; each part shows to those who may open its section (phoneCard.server).
+ * the page; each part shows to those who may open its section (phoneCard.server);
+ * the Prospection team sees the annonces too, without the panel's actions.
  */
 export default async function AdminPhonePage({ searchParams }: { searchParams: Promise<{ n?: string }> }) {
   const { user, scopes } = await requireAdmin();
@@ -141,7 +142,7 @@ export default async function AdminPhonePage({ searchParams }: { searchParams: P
                 <p className="text-[13px] text-muted">{t("noListings")}</p>
               ) : (
                 <>
-                  <p className="text-[12.5px] text-muted">{t("listingsHint")}</p>
+                  <p className="text-[12.5px] text-muted">{t(card.canActOnListings ? "listingsHint" : "listingsHintTeam")}</p>
                   {groups.map((g) => (
                     <div key={g.status} className="overflow-hidden rounded-xl border border-border bg-surface">
                       <div className="flex items-center gap-2 border-b border-border bg-surface-2 px-4 py-2">
@@ -175,12 +176,14 @@ export default async function AdminPhonePage({ searchParams }: { searchParams: P
                                   <ExternalLink className="size-3.5" aria-hidden /> {t("onSite")}
                                 </a>
                               )}
-                              <Link
-                                href={searchHref.listing(l.id, l.reference) as "/admin/annonces"}
-                                className="rounded-lg bg-foreground px-3 py-1.5 text-[12.5px] font-bold text-[var(--background)]"
-                              >
-                                {t("openListing")}
-                              </Link>
+                              {card.canActOnListings && (
+                                <Link
+                                  href={searchHref.listing(l.id, l.reference) as "/admin/annonces"}
+                                  className="rounded-lg bg-foreground px-3 py-1.5 text-[12.5px] font-bold text-[var(--background)]"
+                                >
+                                  {t("openListing")}
+                                </Link>
+                              )}
                             </div>
                           </li>
                         ))}
@@ -205,9 +208,11 @@ export default async function AdminPhonePage({ searchParams }: { searchParams: P
                       <span>{date(ld.created_at)}</span>
                       {ld.member && <span>{t("byMember", { name: ld.member })}</span>}
                     </span>
-                    <Link href={`/admin/prospection/${ld.id}` as "/admin/prospection"} className="font-bold text-foreground underline-offset-2 hover:underline">
-                      {t("openLead")}
-                    </Link>
+                    {ld.canOpen && (
+                      <Link href={`/admin/prospection/${ld.id}` as "/admin/prospection"} className="font-bold text-foreground underline-offset-2 hover:underline">
+                        {t("openLead")}
+                      </Link>
+                    )}
                   </li>
                 ))}
               </ul>
