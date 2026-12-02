@@ -8930,9 +8930,12 @@
       "warn": {
         "dnc": "Ce numéro est sur la liste « ne pas contacter ». N'écrivez pas.",
         "member": "Ce numéro a déjà un compte sur Mazed Immo ({name}) : le propriétaire est déjà membre.",
-        "others": "{n} autre(s) fiche(s) pour le même numéro ou le même post.",
+        "others": "Ce numéro ou ce post est déjà chez l'équipe ({n}) : regardez avant d'appeler.",
         "full": "Ce propriétaire a atteint sa limite : {used} annonces en ligne sur {limit}. Vous ne pouvez pas en publier une de plus, seul l'administrateur principal le peut. Vous pouvez terminer la fiche, elle attendra.",
-        "fullBoss": "Ce propriétaire a atteint sa limite ({used} sur {limit}). Vous pouvez publier sans limite ; la publication est inscrite au journal."
+        "fullBoss": "Ce propriétaire a atteint sa limite ({used} sur {limit}). Vous pouvez publier sans limite ; la publication est inscrite au journal.",
+        "someone": "Un membre",
+        "onSite": "Sur le site",
+        "byNumber": "Tout ce que ce numéro a"
       },
       "event": {
         "created": "Fiche créée",

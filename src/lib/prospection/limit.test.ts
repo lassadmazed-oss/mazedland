@@ -34,7 +34,7 @@ type Table = Record<string, unknown>;
 function fakeAdmin(tables: Table, rpc?: (fn: string, args: Record<string, unknown>) => unknown) {
   const from = (table: string) => {
     const q: Record<string, unknown> = {};
-    for (const m of ["select", "eq", "limit", "in"]) q[m] = () => q;
+    for (const m of ["select", "eq", "limit", "in", "order"]) q[m] = () => q;
     q.maybeSingle = async () => ({ data: tables[table] ?? null });
     q.then = (resolve: (v: unknown) => unknown) => Promise.resolve({ data: Array.isArray(tables[table]) ? tables[table] : [], error: null }).then(resolve);
     return q;
@@ -131,5 +131,25 @@ describe("who is held to the limit", () => {
   it("publishLead holds a member to the places and lifts them only on `unlimited`", () => {
     const src = read("src/lib/prospection/server.ts");
     expect(src).toMatch(/if \(input\.unlimited\) \{[\s\S]*takePlaceBeyondLimit\([\s\S]*\} else \{[\s\S]*takePlace\(/);
+  });
+});
+
+describe("leadWarnings — the colleagues' work on the same number (2026-12-02)", () => {
+  it("lists the other leads with their state and annonce, newest first, not only a count", async () => {
+    const w = await leadWarnings(
+      fakeAdmin({
+        prospect_leads: [
+          { id: "l1", status: "online", created_at: "2026-11-20T10:00:00Z", created_by: "m1", listing_id: "a1" },
+          { id: "l2", status: "contacted", created_at: "2026-11-30T10:00:00Z", created_by: "m2", listing_id: null },
+          { id: "self", status: "to_contact", created_at: "2026-12-01T10:00:00Z", created_by: "m3", listing_id: null },
+        ],
+        listings: [{ id: "a1", reference: "MZ-03722", status: "published" }],
+      }),
+      { phone: "+21620000003", sourceUrl: null, excludeId: "self" },
+    );
+    expect(w.others).toBe(2);
+    expect(w.otherLeads.map((o) => o.id)).toEqual(["l2", "l1"]);
+    expect(w.otherLeads[1].listing).toEqual({ id: "a1", reference: "MZ-03722", status: "published" });
+    expect(w.otherLeads[0].listing).toBeNull();
   });
 });
