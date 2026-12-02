@@ -1,7 +1,7 @@
 import {
   BarChart3, BellRing, BookOpen, Megaphone, Store, GalleryHorizontalEnd,
   LayoutDashboard, Inbox, Receipt, Tag, Users, FolderTree,
-  SlidersHorizontal, TrendingUp, UserPlus,
+  SlidersHorizontal, TrendingUp, UserPlus, Phone,
   type LucideIcon,
 } from "lucide-react";
 import type { ConsoleSection } from "@/lib/admin/sections";
@@ -27,6 +27,8 @@ export type NavItem = {
 
 export const NAV: NavItem[] = [
   { key: "dashboard", href: "/admin", Icon: LayoutDashboard },
+  // One number, everything under it (2026-12-02): any member; each part by section.
+  { key: "phone", href: "/admin/telephone", Icon: Phone },
   { key: "results", href: "/admin/resultats", Icon: BarChart3, section: "resultats" },
   { key: "analytics", href: "/admin/analytics", Icon: TrendingUp, section: "analytics" },
   { key: "listings", href: "/admin/annonces", Icon: Inbox, countKey: "annonces", section: "annonces" },

@@ -17,6 +17,7 @@ import {
   type SearchGroup, type SearchHit, type SearchSource,
 } from "@/lib/admin/search";
 import { cn } from "@/lib/utils";
+import { formatTnPhone, phoneKey } from "@/lib/admin/phoneCard";
 
 /**
  * The console's search box (the owner, 2026-11-04): instead of walking the
@@ -164,6 +165,9 @@ function SearchDialog({ q, setQ, onClose }: { q: string; setQ: (v: string) => vo
         : []),
     ];
     const pages = scored(screens, (h) => labelScore(term, h.title, h.meta.join(" "))).slice(0, PAGES_SHOWN);
+    // A phone number typed: first, everything under it on one card (2026-12-02).
+    const key = phoneKey(term);
+    if (key) pages.unshift({ id: "phone-card", title: t("phoneCard", { phone: formatTnPhone(term) }), meta: [tNav("phoneHint")], href: `/admin/telephone?n=${key}` });
 
     const settings = canOpen("settings")
       ? scored(

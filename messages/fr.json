@@ -3151,6 +3151,8 @@
     "nav": {
       "dashboard": "Tableau de bord",
       "dashboardHint": "Ce qui attend une décision",
+      "phone": "Par téléphone",
+      "phoneHint": "Un numéro : qui c'est, toutes ses annonces, ses fiches de prospection",
       "listings": "Annonces",
       "listingsHint": "Modérer, créer, mettre en avant",
       "payments": "Paiements",
@@ -3536,7 +3538,8 @@
     },
     "until": "jusqu'au {date}",
     "inactive": "Désactivée",
-    "settingGroup": "Réglages · {group}"
+    "settingGroup": "Réglages · {group}",
+    "phoneCard": "Tout ce qui est au numéro {phone}"
   },
   "adminSellers": {
     "title": "Vendeurs",
@@ -9124,5 +9127,38 @@
       "owner": "Particuliers",
       "agency": "Agences"
     }
+  },
+  "adminPhone": {
+    "title": "Par téléphone",
+    "description": "Quelqu'un appelle : tapez son numéro. Vous voyez son compte, son agence, toutes ses annonces quel que soit leur état, et les fiches de prospection. Chaque annonce ouvre sa fiche, où se trouvent « Vendu », « Loué », « Archiver ».",
+    "label": "Numéro de téléphone",
+    "placeholder": "55 180 705",
+    "search": "Chercher",
+    "tooShort": "Tapez au moins {min} chiffres.",
+    "nothingTitle": "Le numéro {phone} n'est nulle part sur le site",
+    "nothingHint": "Ni compte, ni agence, ni annonce, ni fiche de prospection. Vérifiez les chiffres.",
+    "doNotContact": "Ce numéro est sur la liste « ne pas contacter » de la prospection.",
+    "who": "Qui c'est",
+    "noAccount": "Pas de compte à ce numéro : il n'apparaît que dans des annonces ou des fiches de prospection.",
+    "noName": "Sans nom",
+    "since": "compte depuis le {date}",
+    "banned": "Banni",
+    "deleted": "Supprimé",
+    "openAccount": "Ouvrir le compte",
+    "agency": "Agence",
+    "openAgency": "Ouvrir l'agence",
+    "listings": "{count, plural, =0 {Aucune annonce} one {# annonce} other {# annonces}}",
+    "listingsHint": "« Ouvrir » affiche la fiche de l'annonce avec ses actions : Vendu / Loué, Archiver, Prolonger, Supprimer.",
+    "noListings": "Aucune annonce, ni à son compte ni à ce numéro.",
+    "priceOnRequest": "Prix sur demande",
+    "perMonth": "/ mois",
+    "publishedOn": "publiée le {date}",
+    "createdOn": "créée le {date}",
+    "views": "{count} vues",
+    "onSite": "Sur le site",
+    "openListing": "Ouvrir",
+    "leads": "{count, plural, one {# fiche de prospection} other {# fiches de prospection}}",
+    "byMember": "par {name}",
+    "openLead": "Ouvrir la fiche"
   }
 }
