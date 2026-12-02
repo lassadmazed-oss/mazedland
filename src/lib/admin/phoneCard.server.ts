@@ -34,14 +34,25 @@ export type PhoneListing = {
   contact_phone: string | null;
 };
 
-export type PhoneLead = { id: string; status: string; created_at: string; poster_name: string | null; listing_id: string | null; member: string | null };
+export type PhoneLead = {
+  id: string;
+  status: string;
+  created_at: string;
+  poster_name: string | null;
+  listing_id: string | null;
+  member: string | null;
+  /** Whether this viewer may open the lead (a member given Prospection alone opens their own: loadOwnLead). */
+  canOpen: boolean;
+};
 
 export type PhoneCard = {
   accounts: PhoneAccount[];
   shops: PhoneShop[];
-  /** Null when this member may not open the annonces. */
+  /** Null when this member may open neither the annonces nor Prospection. */
   listings: PhoneListing[] | null;
-  /** Null when this member may not open Prospection; a scoped member sees their own leads only. */
+  /** Whether this member may open an annonce's panel (« Vendu », « Archiver »…): the annonces section. */
+  canActOnListings: boolean;
+  /** Null when this member may not open Prospection. Every lead of the number, whoever made it. */
   leads: PhoneLead[] | null;
   /** On Prospection's « ne pas contacter » list. */
   doNotContact: boolean;
@@ -67,8 +78,12 @@ export async function loadPhoneCard(admin: Admin, key: string, viewer: { scopes:
   const accounts = (accountRows ?? []) as PhoneAccount[];
   const ids = accounts.map((a) => a.id);
 
-  const showListings = canOpen(viewer.scopes, "annonces");
+  // The team that calls the owners sees what a number has too (2026-12-02, the owner:
+  // « a search button for the admin and for the team »), read only: the panel's
+  // actions stay with the annonces section.
+  const canActOnListings = canOpen(viewer.scopes, "annonces");
   const showLeads = canOpen(viewer.scopes, "prospection");
+  const showListings = canActOnListings || showLeads;
   const [shopsByPhone, shopsOwned, bySeller, byContact, leadRows, dnc] = await Promise.all([
     admin.from("shops").select("id, name, kind, status, phone, governorate").ilike("phone", like).limit(10),
     ids.length ? admin.from("shops").select("id, name, kind, status, phone, governorate").in("owner_id", ids).limit(10) : Promise.resolve({ data: [] }),
@@ -80,10 +95,14 @@ export async function loadPhoneCard(admin: Admin, key: string, viewer: { scopes:
       : Promise.resolve({ data: [] }),
     showLeads
       ? (() => {
-          let q = admin.from("prospect_leads").select("id, status, created_at, poster_name, listing_id, created_by").ilike("phone", like);
-          // A member given Prospection alone sees their own leads (loadOwnLead).
-          if (viewer.scopes !== null) q = q.eq("created_by", viewer.userId);
-          return q.order("created_at", { ascending: false }).limit(50);
+          // Every lead of the number, whoever made it (the owner, 2026-12-02): so that two
+          // members do not call the same owner twice. Opening one stays per member below.
+          return admin
+            .from("prospect_leads")
+            .select("id, status, created_at, poster_name, listing_id, created_by")
+            .ilike("phone", like)
+            .order("created_at", { ascending: false })
+            .limit(50);
         })()
       : Promise.resolve({ data: [] }),
     showLeads ? admin.from("prospect_dnc").select("phone", { count: "exact", head: true }).ilike("phone", like) : Promise.resolve({ count: 0 }),
@@ -108,13 +127,18 @@ export async function loadPhoneCard(admin: Admin, key: string, viewer: { scopes:
       const { data } = await admin.from("profiles").select("id, full_name").in("id", members);
       for (const p of data ?? []) names.set(p.id as string, (p.full_name as string | null) ?? "");
     }
-    leads = rows.map(({ created_by, ...r }) => ({ ...r, member: created_by ? names.get(created_by) || null : null }));
+    leads = rows.map(({ created_by, ...r }) => ({
+      ...r,
+      member: created_by ? names.get(created_by) || null : null,
+      canOpen: viewer.scopes === null || created_by === viewer.userId,
+    }));
   }
 
   return {
     accounts,
     shops: [...shops.values()],
     listings,
+    canActOnListings,
     leads,
     doNotContact: ((dnc as { count?: number | null }).count ?? 0) > 0,
   };
