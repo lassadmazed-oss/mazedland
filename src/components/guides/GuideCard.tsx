@@ -36,7 +36,9 @@ export async function GuideCard({
 
   return (
     <article className="group relative flex h-full flex-col">
-      <div className={`mazed-photo-frame ${compact ? "aspect-[16/10]" : "aspect-[16/10]"}`}>
+      {/* The covers are drawn 16:9 with their title written on them: 16:10 cut both
+          ends of it (« Les documents à vérifie… », the owner from his phone, 2026-12-04). */}
+      <div className="mazed-photo-frame aspect-[16/9]">
         {guide.cover_path ? (
           <Image
             src={propertyPhotoUrl(guide.cover_path)}
