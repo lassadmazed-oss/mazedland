@@ -47,7 +47,13 @@ import {
 // lets Vercel serve the page straight from the edge CDN — ~20ms TTFB and no
 // serverless cold start — instead of rendering ~200 cards on every request.
 // The rails move in the browser (AutoRail), so they change none of this.
-export const revalidate = 60;
+//
+// Every 5 minutes, not every minute (2026-12-04): each rebuild writes the whole
+// page to the cache (15–28 units), and the home page made ~60 % of the ISR
+// writes Vercel billed in November ($13.51 of them). A new annonce reaches the
+// home's rails within 5 minutes; the catalogue shows it at once. An admin's
+// change to the home (/api/admin/home) still refreshes it straight away.
+export const revalidate = 300;
 // And a build that fails, naming the API, the day something in this tree reads
 // the request (headers(), cookies(), searchParams): Next would otherwise render
 // the page on every visit without a word. From 2026-10-30 to 2026-11-03 the
