@@ -1127,7 +1127,7 @@ export default async function AnnoncesPage({
             {t("topStripTitle")}
           </h2>
           <Impressions ids={topRows.map((r) => r.id)} surface="catalogue_top" />
-          <ul className="-mx-4 mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-x-3 sm:gap-y-7 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-3 lg:gap-x-5 xl:grid-cols-4">
+          <ul className="-mx-4 mt-3 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:scroll-px-0 sm:grid sm:grid-cols-2 sm:gap-x-3 sm:gap-y-7 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-3 lg:gap-x-5 xl:grid-cols-4">
             {topRows.map((r) => (
               <li key={r.id} className="w-[46vw] max-w-[260px] shrink-0 snap-start sm:w-auto sm:max-w-none">
                 <AnnonceCard listing={r} sizes="(min-width: 1280px) 300px, (min-width: 1024px) 30vw, (min-width: 640px) 45vw, 46vw" />

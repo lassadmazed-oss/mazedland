@@ -51,10 +51,14 @@ export async function GuidesStrip({
           <ArrowRight className="size-3.5 rtl:-scale-x-100" strokeWidth={2.4} aria-hidden />
         </Link>
       </div>
-      <ul className={`mt-5 grid gap-x-5 gap-y-7 sm:grid-cols-2 ${picked.length >= 3 ? "lg:grid-cols-3" : ""} ${picked.length >= 4 ? "xl:grid-cols-4" : ""}`}>
+      {/* On a phone, one row that slides, smaller cards (the owner, 2026-12-04: « too
+          big »): stacked full width, three guides took three screens. A grid from a tablet up. */}
+      <ul
+        className={`-mx-4 mt-5 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:scroll-px-0 sm:grid sm:grid-cols-2 sm:gap-x-5 sm:gap-y-7 sm:overflow-visible sm:px-0 sm:pb-0 ${picked.length >= 3 ? "lg:grid-cols-3" : ""} ${picked.length >= 4 ? "xl:grid-cols-4" : ""}`}
+      >
         {picked.map((g) => (
-          <li key={g.id}>
-            <GuideCard guide={g} via={via} compact sizes="(min-width: 1024px) 30vw, (min-width: 640px) 45vw, 92vw" />
+          <li key={g.id} className="w-[64vw] max-w-[280px] shrink-0 snap-start sm:w-auto sm:max-w-none">
+            <GuideCard guide={g} via={via} compact sizes="(min-width: 1024px) 30vw, (min-width: 640px) 45vw, 64vw" />
           </li>
         ))}
       </ul>
