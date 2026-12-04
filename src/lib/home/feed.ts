@@ -328,5 +328,6 @@ export const getHomeFeed = unstable_cache(
     };
   },
   ["home-feed"],
-  { revalidate: 60, tags: ["home-feed"] },
+  // As long as the page that reads it (app/[locale]/(home)/page.tsx: 5 minutes).
+  { revalidate: 300, tags: ["home-feed"] },
 );

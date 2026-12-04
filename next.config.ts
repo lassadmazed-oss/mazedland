@@ -75,8 +75,14 @@ const nextConfig: NextConfig = {
     // Property cards render small (≤ ~300px wide); cap the generated variants
     // so the optimizer stops emitting oversized 2048/3840 images for thumbnails
     // (fewer + smaller transforms = faster loads, lower bandwidth).
-    deviceSizes: [360, 640, 828, 1080, 1280, 1920],
-    imageSizes: [120, 200, 280, 384],
+    //
+    // The widths are the sizes an annonce photo is made in (src/lib/photoSizes.ts:
+    // 384, 640, 1080, 1600). Ten widths here gave every card a srcset of ten
+    // entries, most of them the same .w384 file again (2026-12-04: 118 KB of the
+    // home page's 1.17 MB was srcset). A logo or banner from Supabase's resizer
+    // now starts at 384 px, a few kB more, from Supabase's CDN.
+    deviceSizes: [640, 1080, 1600],
+    imageSizes: [384],
     // Scope to the Supabase Storage public path so the optimizer can only
     // transcode our OWN stored images, not arbitrary URLs on the project host.
     // Dropped the unsplash/picsum hosts (test-only, never rendered): allowing
