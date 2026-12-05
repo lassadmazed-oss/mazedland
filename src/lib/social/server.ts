@@ -112,7 +112,7 @@ export function tunisToday(now: Date = new Date()): string {
   return isoDayIn(now, "Africa/Tunis");
 }
 
-const LISTING_SELECT = `id, seller_id, status, title, deal_type, price, price_on_request, governorate, delegation,
+const LISTING_SELECT = `id, reference, seller_id, status, title, deal_type, price, price_on_request, governorate, delegation,
   attributes, furnished, available_from,
   category:categories (slug, label_fr, label_ar, kind),
   photos:listing_photos (storage_path, sort_order, is_cover)`;
@@ -130,7 +130,7 @@ export type SocialListingRow = {
 };
 
 type RawListing = {
-  id: string; seller_id: string; status: string; title: string; deal_type: string | null;
+  id: string; reference: string | null; seller_id: string; status: string; title: string; deal_type: string | null;
   price: number | string | null; price_on_request: boolean | null; governorate: string; delegation: string | null;
   attributes: Record<string, unknown> | null; furnished: string | null; available_from: string | null;
   category: { slug: string; label_fr: string; label_ar: string | null; kind: string } | { slug: string; label_fr: string; label_ar: string | null; kind: string }[] | null;

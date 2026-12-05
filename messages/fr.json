@@ -4449,7 +4449,7 @@
     "deleteGroupBody": "Les partages déjà faits restent dans l'historique.",
     "errors": {
       "length": "Le texte doit faire entre 10 et 2 200 caractères.",
-      "reference": "Gardez la référence MZ-… dans le texte : elle évite les doublons.",
+      "reference": "Gardez le lien de l’annonce (ou le lien court /p/…) dans le texte : il compte les visites et évite les doublons.",
       "contact": "Pas de numéro de téléphone ni d'e-mail dans une publication.",
       "url": "Collez le lien de la publication (facebook.com, instagram.com…).",
       "name": "Donnez un nom au groupe.",

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  closedNotice, generatePost, hashtag, readTracking, referenceCode, shortUrl, socialListingFrom, trackedUrl,
+  carriesRequest, closedNotice, generatePost, hashtag, readTracking, referenceCode, shortUrl, socialListingFrom, trackedUrl,
   type SocialListing,
 } from "./content";
 import { channelFromUtmSource, requestStatusFrom } from "./channels";
@@ -30,6 +30,69 @@ const flat: SocialListing = socialListingFrom({
   furnished: "furnished",
   available_from: "2026-12-01",
   category: { slug: "appartements", label_fr: "Appartements", label_ar: "شقق" },
+});
+
+describe("the reference a post shows", () => {
+  // 2026-12-05, the owner: the « Mazed » post of the annonce MZ-02413 said « Réf. MZ-DCA8EB ».
+  const land = socialListingFrom({
+    id: "a200b2d0-1308-46c4-8607-d29b12cbc47c",
+    reference: "MZ-02413",
+    deal_type: "sale",
+    price: 0,
+    price_on_request: false,
+    governorate: "Sfax",
+    delegation: null,
+    attributes: { area_sqm: 458 },
+    category: { slug: "terrains", label_fr: "Terrains", label_ar: "أراضي" },
+  });
+
+  it("is the annonce's own, in both languages, while the link keeps the request's code", () => {
+    const p = generatePost({ listing: land, channel: "facebook_page", language: "both", origin: ORIGIN, ref: "dca8eb", today: TODAY });
+    expect(p.body).toContain("Réf. MZ-02413");
+    expect(p.body).not.toContain("MZ-DCA8EB");
+    expect(p.linkUrl).toContain("utm_campaign=mz-dca8eb");
+    expect(carriesRequest(p.body, "dca8eb")).toBe(true);
+  });
+
+  it("is the annonce's own in an Arabic post and an Instagram caption", () => {
+    const ar = generatePost({ listing: land, channel: "facebook_page", language: "ar", origin: ORIGIN, ref: "dca8eb", today: TODAY });
+    expect(ar.body).toContain("المرجع: MZ-02413");
+    const ig = generatePost({ listing: land, channel: "instagram", language: "both", origin: ORIGIN, ref: "dca8eb", today: TODAY });
+    expect(ig.body).toContain("Réf. MZ-02413");
+    expect(ig.body).toContain("/p/DCA8EB");
+    expect(carriesRequest(ig.body, "DCA8EB")).toBe(true);
+  });
+
+  it("falls back to the request's code for an annonce without a reference", () => {
+    const p = generatePost({ listing: { ...land, reference: null }, channel: "facebook_page", language: "fr", origin: ORIGIN, ref: "dca8eb", today: TODAY });
+    expect(p.body).toContain("Réf. MZ-DCA8EB");
+  });
+
+  it("keeps only a well-formed reference", () => {
+    expect(socialListingFrom({ ...landRow(), reference: " mz-00042 " }).reference).toBe("MZ-00042");
+    expect(socialListingFrom({ ...landRow(), reference: "TEST" }).reference).toBeNull();
+    expect(socialListingFrom({ ...landRow(), reference: null }).reference).toBeNull();
+  });
+
+  it("tells a request's post from another's", () => {
+    expect(carriesRequest("…?utm_campaign=mz-dca8eb\nRéf. MZ-02413", "DCA8EB")).toBe(true);
+    expect(carriesRequest("… www.mazed.immo/p/DCA8EB (lien dans la bio)", "dca8eb")).toBe(true);
+    expect(carriesRequest("🏠 … Réf. MZ-DCA8EB", "dca8eb")).toBe(true); // before 2026-12-05
+    expect(carriesRequest("…?utm_campaign=mz-000000\nRéf. MZ-02413", "dca8eb")).toBe(false);
+    expect(carriesRequest("Réf. MZ-02413", "02413")).toBe(false);
+    expect(carriesRequest(null, "dca8eb")).toBe(false);
+  });
+
+  function landRow() {
+    return {
+      id: "a200b2d0-1308-46c4-8607-d29b12cbc47c",
+      price: 0,
+      price_on_request: false,
+      governorate: "Sfax",
+      delegation: null,
+      attributes: {},
+    };
+  }
 });
 
 describe("generatePost", () => {

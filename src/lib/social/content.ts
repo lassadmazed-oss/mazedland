@@ -4,8 +4,8 @@
  *   🏠 À VENDRE · Maison S+3 · 180 m² · Route de Gremda, Sfax
  *   💰 350 000 DT
  *   ✔️ Titre foncier
- *   👉 Photos et détails : https://…/fr/annonces/…?utm_source=facebook…
- *   Réf. MZ-1A2B3C
+ *   👉 Photos et détails : https://…/fr/annonces/…?utm_source=facebook…&utm_campaign=mz-1a2b3c
+ *   Réf. MZ-02413
  *   #MazedImmo #Sfax #AVendre
  *
  * Pure, and built only from the annonce's own fields — never from its free
@@ -14,9 +14,12 @@
  * legal fact (titre foncier, constructible) is said only when the seller
  * ticked it.
  *
- * Every post carries the request's reference (« MZ-1A2B3C »). It is how a
- * buyer quotes it, and how the engine recognises a post already online
- * after a timeout instead of posting it twice.
+ * The « Réf. » a buyer reads and quotes is the annonce's own (« MZ-02413 »),
+ * the one its page, the console and the seller's « Mes annonces » show
+ * (2026-12-05, the owner: a post said MZ-DCA8EB for the annonce MZ-02413).
+ * The request's code (« 1a2b3c ») stays in the link (utm_campaign) or the
+ * /p/ short link: that is how the visits are counted and how the engine
+ * recognises a post already online after a timeout (carriesRequest).
  */
 import { formatTND } from "@/lib/utils";
 import { governorateLabel } from "@/lib/tunisia";
@@ -26,6 +29,8 @@ import { UTM_SOURCE, type SocialChannel, type SocialLanguage } from "./channels"
 
 export type SocialListing = {
   id: string;
+  /** The annonce's reference (« MZ-02413 »), null when it has none. */
+  reference: string | null;
   dealType: DealType;
   categorySlug: string | null;
   categoryFr: string;
@@ -44,6 +49,7 @@ export type SocialListing = {
 
 type ListingRow = {
   id: string;
+  reference?: string | null;
   deal_type?: string | null;
   price: number | string | null;
   price_on_request: boolean | null;
@@ -64,8 +70,10 @@ const num = (v: unknown): number | null => {
 export function socialListingFrom(row: ListingRow): SocialListing {
   const a = row.attributes ?? {};
   const deal = asDealType(row.deal_type);
+  const reference = typeof row.reference === "string" ? row.reference.trim().toUpperCase() : "";
   return {
     id: row.id,
+    reference: /^MZ-\d+$/.test(reference) ? reference : null,
     dealType: deal,
     categorySlug: row.category?.slug ?? null,
     categoryFr: row.category?.label_fr ?? "",
@@ -86,9 +94,22 @@ export function socialListingFrom(row: ListingRow): SocialListing {
   };
 }
 
-/** « MZ-1A2B3C » from the ref column (0170). */
+/** « MZ-1A2B3C » from the request's ref column (0170): the console's name for a request. */
 export function referenceCode(ref: string): string {
   return `MZ-${ref.toUpperCase()}`;
+}
+
+/**
+ * Whether a post's text is the one made for this request: its link carries
+ * « utm_campaign=mz-1a2b3c », its short link « /p/1A2B3C », and the posts made
+ * before 2026-12-05 also « Réf. MZ-1A2B3C ». Case is ignored, so one test
+ * covers the three.
+ */
+export function carriesRequest(text: string | null | undefined, ref: string): boolean {
+  if (!text || !/^[0-9a-f]{6}$/i.test(ref)) return false;
+  const t = text.toLowerCase();
+  const r = ref.toLowerCase();
+  return t.includes(`mz-${r}`) || t.includes(`/p/${r}`);
 }
 
 /**
@@ -306,7 +327,8 @@ export function generatePost(input: {
   const langs: Lang[] = language === "both" ? ["ar", "fr"] : [language];
   const plain = channel === "facebook_groups";
   const linkUrl = trackedUrl(origin, l.id, { ref, channel, language });
-  const code = referenceCode(ref);
+  // The annonce's own reference; the request's code only for an annonce without one.
+  const code = l.reference ?? referenceCode(ref);
   const both = langs.length === 2;
 
   const lines: string[] = [];

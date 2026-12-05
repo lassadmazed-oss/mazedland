@@ -1,4 +1,5 @@
 import { createHmac } from "node:crypto";
+import { carriesRequest } from "./content";
 
 /**
  * The few Graph API calls the Social Publisher makes — Facebook page posts,
@@ -163,13 +164,13 @@ export async function pagePostUrl(g: GraphClient, postId: string): Promise<strin
   }
 }
 
-/** A recent page post whose text carries `marker` (the request's reference). */
-export async function findPagePost(g: GraphClient, pageId: string, marker: string): Promise<PostedRef | null> {
+/** A recent page post made for the request `ref` (its link carries it: carriesRequest). */
+export async function findPagePost(g: GraphClient, pageId: string, ref: string): Promise<PostedRef | null> {
   const r = await g.get<{ data?: { id: string; message?: string; permalink_url?: string }[] }>(`/${pageId}/posts`, {
     fields: "id,message,permalink_url",
     limit: 25,
   });
-  const hit = (r.data ?? []).find((p) => p.message?.includes(marker));
+  const hit = (r.data ?? []).find((p) => carriesRequest(p.message, ref));
   return hit ? { id: hit.id, url: hit.permalink_url ?? null } : null;
 }
 
@@ -229,12 +230,13 @@ export async function igPermalink(g: GraphClient, mediaId: string): Promise<stri
   }
 }
 
-export async function findIgMedia(g: GraphClient, igId: string, marker: string): Promise<PostedRef | null> {
+/** A recent Instagram post made for the request `ref` (its /p/ short link carries it). */
+export async function findIgMedia(g: GraphClient, igId: string, ref: string): Promise<PostedRef | null> {
   const r = await g.get<{ data?: { id: string; caption?: string; permalink?: string }[] }>(`/${igId}/media`, {
     fields: "id,caption,permalink",
     limit: 25,
   });
-  const hit = (r.data ?? []).find((m) => m.caption?.includes(marker));
+  const hit = (r.data ?? []).find((m) => carriesRequest(m.caption, ref));
   return hit ? { id: hit.id, url: hit.permalink ?? null } : null;
 }
 

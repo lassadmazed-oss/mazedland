@@ -106,17 +106,26 @@ describe("page posts", () => {
     expect(r).toEqual({ id: "PAGE_99", url: "https://facebook.com/PAGE/posts/99" });
   });
 
-  it("finds a post already online by its reference", async () => {
+  it("finds a post already online by the request code in its link", async () => {
     const g = fakeGraph({
       "GET /PAGE/posts": () => ({
         data: [
-          { id: "PAGE_1", message: "another one MZ-000000" },
-          { id: "PAGE_2", message: "🏠 … Réf. MZ-1A2B3C", permalink_url: "https://fb/2" },
+          // Another annonce, whose own reference is not the request's code.
+          { id: "PAGE_1", message: "🏠 … https://m/fr/annonces/x?utm_campaign=mz-000000\nRéf. MZ-02413" },
+          { id: "PAGE_2", message: "🏠 … https://m/fr/annonces/y?utm_campaign=mz-1a2b3c\nRéf. MZ-00042", permalink_url: "https://fb/2" },
         ],
       }),
     });
-    const hit = await findPagePost(graphClient("T", { fetch: g.fetch }), "PAGE", "MZ-1A2B3C");
+    const hit = await findPagePost(graphClient("T", { fetch: g.fetch }), "PAGE", "1A2B3C");
     expect(hit).toEqual({ id: "PAGE_2", url: "https://fb/2" });
+  });
+
+  it("still finds a post made before 2026-12-05, which said « Réf. MZ-1A2B3C »", async () => {
+    const g = fakeGraph({
+      "GET /PAGE/posts": () => ({ data: [{ id: "PAGE_3", message: "🏠 … Réf. MZ-1A2B3C", permalink_url: "https://fb/3" }] }),
+    });
+    const hit = await findPagePost(graphClient("T", { fetch: g.fetch }), "PAGE", "1a2b3c");
+    expect(hit).toEqual({ id: "PAGE_3", url: "https://fb/3" });
   });
 });
 
