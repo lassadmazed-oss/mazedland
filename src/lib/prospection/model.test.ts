@@ -102,6 +102,17 @@ describe("readDraft", () => {
     expect(d.questions).toEqual(["السوم؟"]);
     expect(readDraft(null).deal).toBe("sale");
   });
+
+  // 2026-12-05: « 1 » typed for « I don't know » put « 1 m² » on 1 959 annonces.
+  it("saves an area under the console's floor as no area", () => {
+    expect(readDraft({ areaSqm: 1 }, { minArea: 10 }).areaSqm).toBeNull();
+    expect(readDraft({ areaSqm: "9" }, { minArea: 10 }).areaSqm).toBeNull();
+    expect(readDraft({ areaSqm: 10 }, { minArea: 10 }).areaSqm).toBe(10);
+    expect(readDraft({ areaSqm: 180 }, { minArea: 10 }).areaSqm).toBe(180);
+    // Read back without a floor (display, sync), a stored value is kept as it is.
+    expect(readDraft({ areaSqm: 6 }).areaSqm).toBe(6);
+    expect(readDraft({ areaSqm: 0 }, { minArea: 0 }).areaSqm).toBeNull();
+  });
 });
 
 describe("draftToListingBody", () => {

@@ -26,7 +26,7 @@ export type SettingGroup =
 
 export type SettingUnit =
   | "days" | "months" | "years" | "hours" | "minutes" | "seconds" | "tnd" | "percent" | "photos" | "per_hour" | "per_day"
-  | "hour_of_day" | "sms" | "meters";
+  | "hour_of_day" | "sms" | "meters" | "sqm";
 
 type Common = {
   group: SettingGroup;

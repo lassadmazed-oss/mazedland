@@ -203,6 +203,8 @@ export async function readPost(
   // the governorates the post writes itself, any spelling (src/lib/geo/placeGovernorate.ts):
   // « Menzah 5 » → Ariana, « Bhira, Bizerte » → Bizerte, « à Qibli – route de Gabès » → Kebili.
   draft.governorate = settleGovernorate({ model: draft.governorate as TunisianGovernorate | null, place: draft.delegation, text: source });
+  // The same floor as the team's typing (prospect_area_min): a post's « 1 » or « 6 m² » is no area.
+  if (draft.areaSqm != null && draft.areaSqm < settings.prospect_area_min) draft.areaSqm = null;
   return { ok: true, draft, language };
 }
 
