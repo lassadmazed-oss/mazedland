@@ -510,8 +510,10 @@ export const SETTINGS = {
   // The first page of a visit keeps where it came from: the referrer's host,
   // the link's utm_* words, Facebook / Instagram's own browser (« Sources »).
   analytics_capture_sources: { group: "analytics", type: "bool", default: true, client: true },
-  // How long an event is kept before the nightly job deletes it.
-  analytics_events_days: { group: "analytics", type: "int", default: 365, min: 30, max: 730, unit: "days", choices: [90, 180, 365, 730] },
+  // How long an event is kept before the nightly job deletes it. 180 since 2026-12-05 (the owner's
+  // choice): counting every visitor makes about ten times the rows. The SQL job's own fallback is
+  // still 365, so the live app_settings row says 180.
+  analytics_events_days: { group: "analytics", type: "int", default: 180, min: 30, max: 730, unit: "days", choices: [90, 180, 365, 730] },
   // What one browser may send in an hour: a reader opens a few dozen annonces in an evening.
   analytics_events_per_hour: { group: "analytics", type: "int", default: 600, min: 100, max: 5000, unit: "per_hour", choices: [200, 600, 1200, 3000] },
   // The GA4 property the console reads reports from (Administration → Paramètres
