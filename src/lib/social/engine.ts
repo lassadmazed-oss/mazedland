@@ -206,6 +206,43 @@ async function minutesToSlot(admin: Admin, accountId: string, settings: { minGap
 }
 
 /**
+ * The account's posting slot, taken in one step on its row (take_social_slot,
+ * 0234): of two runs at the same moment, one posts and the other waits. Before
+ * this, a run started by an approval and the cron's run both read « last post
+ * 20 minutes ago », and 8 or 9 Instagram posts left within seconds — what made
+ * Instagram block the account. null: post now. Also null when the function
+ * cannot be reached: minutesToSlot still spaces the posts, as before.
+ */
+async function takeSlot(admin: Admin, accountId: string, gapMinutes: number): Promise<{ wait: number; why: "paused" | "spacing" } | null> {
+  const { data, error } = await admin.rpc("take_social_slot", { p_account: accountId, p_gap_minutes: gapMinutes });
+  if (error || !data || typeof data !== "object") return null;
+  const d = data as { wait?: unknown; why?: unknown };
+  const wait = Number(d.wait);
+  if (!Number.isFinite(wait) || wait <= 0) return null;
+  return { wait: Math.ceil(wait), why: d.why === "paused" ? "paused" : "spacing" };
+}
+
+/**
+ * Meta said too many: the whole account waits (pause_social_account, 0234) —
+ * social_pause_minutes, twice as long when blocked again within a day, 24 h at
+ * most. started: this call began the pause (the admins hear about it once).
+ */
+async function pauseAccount(admin: Admin, accountId: string): Promise<{ until: Date; started: boolean } | null> {
+  try {
+    const minutes = (await socialSettings(admin)).pauseMinutes;
+    const { data, error } = await admin.rpc("pause_social_account", { p_account: accountId, p_minutes: minutes });
+    const row = (Array.isArray(data) ? data[0] : data) as { paused_until?: string; started?: boolean } | null;
+    if (error || !row?.paused_until) return null;
+    return { until: new Date(row.paused_until), started: !!row.started };
+  } catch {
+    return null;
+  }
+}
+
+const tunisTime = (d: Date) =>
+  new Intl.DateTimeFormat("fr-FR", { timeZone: "Africa/Tunis", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(d);
+
+/**
  * The account's id on the network and a client with its token. Instagram
  * posts with its Facebook page's token.
  */
@@ -259,6 +296,33 @@ export async function runSocialJob(admin: Admin, job: JobRow, deps: EngineDeps =
     if (step.expireAccount && job.account_id) {
       await admin.from("social_accounts").update({ status: "expired", last_error: message.slice(0, 500) }).eq("id", job.account_id);
     }
+    const code = err instanceof TiktokError
+      ? `${err.kind}:${err.tiktokCode ?? ""}`
+      : err instanceof GraphError ? `${err.kind}:${err.code ?? ""}:${err.subcode ?? ""}` : "error";
+    if (step.pauseAccount && job.account_id) {
+      // The account waits; this job goes back in line for the end of the pause, its attempt not spent.
+      const pause = await pauseAccount(admin, job.account_id);
+      const runAfter = pause?.until ?? step.runAfter ?? new Date(Date.now() + 60 * 60_000);
+      await admin
+        .from("social_publication_jobs")
+        .update({
+          status: "scheduled",
+          run_after: runAfter.toISOString(),
+          attempts: Math.max(0, job.attempts - 1),
+          last_error: message.slice(0, 1000),
+          locked_at: null,
+        })
+        .eq("id", job.id);
+      await logResult(admin, job, "retry", { code, message, detail: { paused_until: runAfter.toISOString() } });
+      if (pause?.started) {
+        await notifyAdmins(
+          admin,
+          "Compte en pause",
+          `${job.channel} : Meta a répondu « ${message.slice(0, 80)} ». Plus rien ne part sur ce compte avant le ${tunisTime(pause.until)} (heure de Tunis) ; les publications attendent, aucune n'est perdue.`,
+        );
+      }
+      return "retry";
+    }
     if (step.status === "manual_action_required") {
       await toManual(admin, job, step.manualReason ?? "account_expired", message);
     } else {
@@ -272,12 +336,7 @@ export async function runSocialJob(admin: Admin, job: JobRow, deps: EngineDeps =
           container_id: step.clearContainer ? null : undefined,
         })
         .eq("id", job.id);
-      await logResult(admin, job, step.status === "failed" ? "failed" : "retry", {
-        code: err instanceof TiktokError
-          ? `${err.kind}:${err.tiktokCode ?? ""}`
-          : err instanceof GraphError ? `${err.kind}:${err.code ?? ""}:${err.subcode ?? ""}` : "error",
-        message,
-      });
+      await logResult(admin, job, step.status === "failed" ? "failed" : "retry", { code, message });
       if (step.status === "failed") await refreshRequestStatus(admin, job.request_id);
     }
     if (step.notifyAdmins) {
@@ -388,6 +447,11 @@ async function run(admin: Admin, job: JobRow, deps: EngineDeps): Promise<Outcome
   }
   if ((await postedToday(admin, job.account_id)) >= settings.dailyLimit) {
     await later(admin, job, 60, "daily_limit");
+    return "retry";
+  }
+  const held = await takeSlot(admin, job.account_id, settings.minGapMinutes);
+  if (held) {
+    await later(admin, job, held.wait, held.why === "paused" ? "account_paused" : "spacing");
     return "retry";
   }
 
@@ -561,6 +625,11 @@ async function runTiktok(admin: Admin, job: JobRow, accountId: string, deps: Eng
   }
   if ((await tiktokSentToday(admin, accountId)) >= settings.dailyLimit) {
     await later(admin, job, 60, "daily_limit");
+    return "retry";
+  }
+  const held = await takeSlot(admin, accountId, all.minGapMinutes);
+  if (held) {
+    await later(admin, job, held.wait, held.why === "paused" ? "account_paused" : "spacing");
     return "retry";
   }
 

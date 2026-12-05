@@ -5844,6 +5844,10 @@
       "label": "Publier jusqu'à (heure de Tunis)",
       "hint": "À partir de cette heure, les publications attendent le lendemain matin. 24 : toute la nuit."
     },
+    "social_pause_minutes": {
+      "label": "Pause d'un compte bloqué par Meta (minutes)",
+      "hint": "Quand Facebook ou Instagram répond « trop d'actions », plus rien ne part sur ce compte pendant ce temps. Bloqué de nouveau dans la journée : deux fois plus long, 24 h au plus."
+    },
     "ai_daily_budget_usd": {
       "label": "Budget IA par jour (USD)",
       "hint": "Une fois dépensé, l'assistant s'arrête jusqu'au lendemain."

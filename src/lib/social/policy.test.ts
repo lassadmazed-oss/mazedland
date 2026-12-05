@@ -19,11 +19,13 @@ describe("afterError", () => {
     expect(s).toMatchObject({ status: "manual_action_required", manualReason: "account_expired", expireAccount: true, notifyAdmins: true });
   });
 
-  it("waits an hour for the quota, and hands over once the attempts are spent", () => {
+  it("pauses the whole account on « too many », however many attempts the post has had", () => {
     expect(minutesAfter(afterError("rate_limit", { attempts: 1, max_attempts: 5 }, NOW).runAfter)).toBe(60);
+    // Before 2026-12-05 the fifth block sent the post to a person; a block is the account's, not the post's.
     expect(afterError("rate_limit", { attempts: 5, max_attempts: 5 }, NOW)).toMatchObject({
-      status: "manual_action_required",
-      manualReason: "limit_reached",
+      status: "scheduled",
+      pauseAccount: true,
+      notifyAdmins: false,
     });
   });
 

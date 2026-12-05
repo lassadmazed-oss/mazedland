@@ -94,14 +94,16 @@ function fakeDb(tables: Record<string, Row[]>) {
     };
     return q;
   };
+  // What a database function answers, by name (default: nothing, as a function that returns void).
+  const answers: Record<string, (args: Row) => unknown> = {};
   const admin = {
     from,
     rpc: async (fn: string, args: Row) => {
       rpcs.push({ fn, args });
-      return { data: null, error: null };
+      return { data: answers[fn] ? answers[fn](args) : null, error: null };
     },
   };
-  return { admin: admin as never, tables, rpcs };
+  return { admin: admin as never, tables, rpcs, answers };
 }
 
 // ── A TikTok stand-in ────────────────────────────────────────────────────
@@ -368,6 +370,69 @@ describe("a TikTok job", () => {
     const wait = new Date(s.jobRow().run_after as string).getTime() - Date.now();
     expect(wait).toBeGreaterThan(14 * 60_000);
     expect(wait).toBeLessThan(16 * 60_000 + 1_000);
+  });
+
+  it("waits its turn when another run has just taken the account's slot (0234)", async () => {
+    const s = scene();
+    s.answers.take_social_slot = () => ({ wait: 7, why: "spacing" });
+    const t = fakeTiktok({});
+    expect(await runSocialJob(s.admin, s.job, { fetch: t.fetch, pollMs: 0 })).toBe("retry");
+    expect(t.calls).toHaveLength(0);
+    expect(s.rpcs.find((r) => r.fn === "take_social_slot")?.args).toEqual({ p_account: "acc-tt", p_gap_minutes: 0 });
+    expect(s.jobRow().last_error).toBe("spacing");
+    expect(s.jobRow().attempts).toBe(0); // waiting spends no attempt
+    const wait = new Date(s.jobRow().run_after as string).getTime() - Date.now();
+    expect(wait).toBeGreaterThan(6 * 60_000);
+    expect(wait).toBeLessThan(7 * 60_000 + 1_000);
+  });
+
+  it("posts nothing while the account is paused, and comes back at the end of the pause", async () => {
+    const s = scene();
+    s.answers.take_social_slot = () => ({ wait: 95, why: "paused" });
+    const t = fakeTiktok({});
+    expect(await runSocialJob(s.admin, s.job, { fetch: t.fetch, pollMs: 0 })).toBe("retry");
+    expect(t.calls).toHaveLength(0);
+    expect(s.jobRow().last_error).toBe("account_paused");
+    expect(new Date(s.jobRow().run_after as string).getTime() - Date.now()).toBeGreaterThan(94 * 60_000);
+  });
+
+  it("pauses the whole account on « too many », keeps the post in line, and tells the admins once", async () => {
+    const until = new Date(Date.now() + 3 * HOUR).toISOString();
+    const s = scene();
+    s.answers.pause_social_account = () => [{ paused_until: until, started: true }];
+    const t = fakeTiktok({
+      "/v2/post/publish/creator_info/query/": () => creator(),
+      "/v2/post/publish/content/init/": () => refused(403, "spam_risk_too_many_posts"),
+    });
+
+    expect(await runSocialJob(s.admin, s.job, { fetch: t.fetch, pollMs: 0 })).toBe("retry");
+    expect(s.rpcs.find((r) => r.fn === "pause_social_account")?.args).toEqual({ p_account: "acc-tt", p_minutes: 180 });
+    const j = s.jobRow();
+    expect(j.status).toBe("scheduled");
+    expect(j.run_after).toBe(until);
+    expect(j.attempts).toBe(0); // a block is no fault of the post
+    expect(s.rpcs.filter((r) => r.fn === "_notify_admins").map((r) => r.args.p_title)).toEqual(["Compte en pause"]);
+    expect(s.tables.social_publication_results.at(-1)).toMatchObject({ outcome: "retry", error_code: "rate_limit:spam_risk_too_many_posts" });
+
+    // A second run that hits the same block finds the pause already there: no second notice.
+    s.answers.pause_social_account = () => [{ paused_until: until, started: false }];
+    const again = { ...s.job, attempts: 1 };
+    s.jobRow().status = "running";
+    expect(await runSocialJob(s.admin, again, { fetch: t.fetch, pollMs: 0 })).toBe("retry");
+    expect(s.rpcs.filter((r) => r.fn === "_notify_admins")).toHaveLength(1);
+  });
+
+  it("still waits an hour when the pause cannot be stored", async () => {
+    const s = scene();
+    const t = fakeTiktok({
+      "/v2/post/publish/creator_info/query/": () => creator(),
+      "/v2/post/publish/content/init/": () => refused(403, "spam_risk_too_many_posts"),
+    });
+    expect(await runSocialJob(s.admin, s.job, { fetch: t.fetch, pollMs: 0 })).toBe("retry");
+    const wait = new Date(s.jobRow().run_after as string).getTime() - Date.now();
+    expect(wait).toBeGreaterThan(59 * 60_000);
+    expect(wait).toBeLessThan(60 * 60_000 + 1_000);
+    expect(s.jobRow().status).toBe("scheduled");
   });
 
   it("leaves « vendu » and take-downs to a person: TikTok's API cannot edit or delete", async () => {

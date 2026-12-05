@@ -57,13 +57,18 @@ export function classifyGraphError(status: number, body: GraphErrorBody): GraphE
   const code = e.code ?? null;
   const sub = e.error_subcode ?? null;
   if (sub === 2207020) return "expired_container";
-  if (sub === 2207042) return "rate_limit";
-  if (sub === 2207001) return "transient";
+  // 2207042: the 24 h publishing quota. 2207069 (code 9) « User is performing too many
+  // actions »: Instagram's action block, 2 337 posts from 2026-11-16 to 12-05 that were
+  // taken as « permanent » and dropped. Both: the account waits (pause_social_account).
+  if (sub === 2207042 || sub === 2207069) return "rate_limit";
+  // 2207001: Meta's own trouble. 2207027 « Media ID is not available »: the container is
+  // not ready to publish yet — the next attempt looks at it again.
+  if (sub === 2207001 || sub === 2207027) return "transient";
   if (sub !== null && IG_MEDIA_SUBCODES.has(sub)) return "media";
   if (code === 36003 || code === 9004 || code === 324) return "media";
   if (code === 506) return "duplicate";
   if (code === 190 || code === 102 || code === 10 || (code !== null && code >= 200 && code <= 299)) return "auth";
-  if (code === 4 || code === 17 || code === 32 || code === 613 || code === 368 || (code !== null && code >= 80000 && code <= 80014)) {
+  if (code === 4 || code === 9 || code === 17 || code === 32 || code === 613 || code === 368 || (code !== null && code >= 80000 && code <= 80014)) {
     return "rate_limit";
   }
   if (e.is_transient || code === 1 || code === 2 || status >= 500) return "transient";
