@@ -9,6 +9,7 @@ import { AdminPager } from "@/components/admin/AdminPager";
 import { scopesFromRow, isAdminSection } from "@/lib/admin/sections";
 import { auditChanges, auditValue } from "@/lib/admin/auditDiff";
 import { isSettingKey } from "@/lib/settings/registry";
+import { hasVerifiedTotp } from "@/lib/admin/mfa";
 import { TeamPanel, type Member } from "./TeamPanel";
 
 export const dynamic = "force-dynamic";
@@ -57,12 +58,24 @@ export default async function AdminTeamPage({
     .select("id, full_name, phone, admin_scopes, banned_at")
     .eq("role", "admin")
     .order("full_name");
+  // Who has the authenticator app linked (src/lib/admin/mfa.ts): a handful of members, one Auth read each.
+  const withApp = new Set(
+    (
+      await Promise.all(
+        (memberRows ?? []).map(async (p) => {
+          const { data } = await admin.auth.admin.getUserById(p.id as string);
+          return hasVerifiedTotp(data?.user) ? (p.id as string) : null;
+        }),
+      )
+    ).filter((id): id is string => !!id),
+  );
   const members: Member[] = (memberRows ?? []).map((p) => ({
     id: p.id as string,
     name: (p.full_name as string | null) ?? t("noName"),
     phone: (p.phone as string | null) ?? null,
     scopes: scopesFromRow(p.admin_scopes),
     banned: Boolean(p.banned_at),
+    mfa: withApp.has(p.id as string),
   }));
 
   const tabs = [

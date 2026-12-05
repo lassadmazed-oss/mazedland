@@ -22,6 +22,8 @@ export type Member = {
   phone: string | null;
   scopes: AdminScopes;
   banned: boolean;
+  /** An authenticator app is linked (src/lib/admin/mfa.ts). */
+  mfa: boolean;
 };
 
 type Choice = RolePreset | "full" | "custom";
@@ -122,6 +124,7 @@ function MemberRow({ member, self }: { member: Member; self: boolean }) {
   const [choice, setChoice] = useState<Choice>(initial);
   const [custom, setCustom] = useState<AdminSection[]>(member.scopes ? [...member.scopes] : []);
   const [removing, setRemoving] = useState(false);
+  const [resetting, setResetting] = useState(false);
 
   const wanted = scopesOf(choice, custom);
   const before = member.scopes === null ? "full" : [...member.scopes].sort().join(",");
@@ -136,6 +139,9 @@ function MemberRow({ member, self }: { member: Member; self: boolean }) {
         {member.phone && <Ltr className="text-[12px] text-subtle">{member.phone}</Ltr>}
         {self && <span className="text-[11.5px] font-semibold text-[var(--gold)]">{t("members.you")}</span>}
         {member.banned && <span className="text-[11.5px] font-semibold text-[var(--tone-bad)]">{t("members.banned")}</span>}
+        <span className={`text-[11.5px] font-semibold ${member.mfa ? "text-[var(--tone-ok)]" : "text-subtle"}`}>
+          {member.mfa ? t("mfa.on") : t("mfa.off")}
+        </span>
       </div>
 
       {self ? (
@@ -161,6 +167,11 @@ function MemberRow({ member, self }: { member: Member; self: boolean }) {
             <AdminButton variant="quiet" onClick={() => setRemoving(true)}>
               {t("members.remove")}
             </AdminButton>
+            {member.mfa && (
+              <AdminButton variant="quiet" onClick={() => setResetting(true)}>
+                {t("mfa.reset")}
+              </AdminButton>
+            )}
           </div>
         </div>
       )}
@@ -180,6 +191,24 @@ function MemberRow({ member, self }: { member: Member; self: boolean }) {
             success: t("members.removed"),
           });
           if (ok) setRemoving(false);
+        }}
+      />
+      {/* A lost phone: the member's authenticator app is taken off; they link a new one at their next visit. */}
+      <Confirm
+        open={resetting}
+        title={t("mfa.resetTitle", { name: member.name })}
+        body={t("mfa.resetBody")}
+        confirmLabel={t("mfa.reset")}
+        pending={pending}
+        onCancel={() => setResetting(false)}
+        onConfirm={async () => {
+          const ok = await run({
+            url: "/api/admin/equipe/mfa",
+            method: "DELETE",
+            body: { userId: member.id },
+            success: t("mfa.resetDone"),
+          });
+          if (ok) setResetting(false);
         }}
       />
     </li>

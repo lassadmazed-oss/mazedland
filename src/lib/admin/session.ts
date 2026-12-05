@@ -2,7 +2,12 @@ import { cache } from "react";
 import { notFound } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
 import { getServerSupabase } from "@/lib/supabase/server";
+import { getLocale } from "next-intl/server";
+import { redirect } from "@/i18n/navigation";
+import { asAppLocale } from "@/lib/i18n";
 import { canOpen, scopesFromRow, type AdminScopes, type ConsoleSection } from "./sections";
+import { adminMfa } from "./mfa.server";
+import type { MfaVerdict } from "./mfa";
 
 /**
  * The admin gate, resolved once per request.
@@ -31,6 +36,8 @@ export type AdminSession = {
   isAdmin: boolean;
   /** The sections this member may open; `null` = the whole console (src/lib/admin/sections.ts). */
   scopes: AdminScopes;
+  /** The second step (src/lib/admin/mfa.ts): "ok", or what is still to do on /mfa. */
+  mfa: MfaVerdict;
 };
 
 export const getAdminSession = cache(async (): Promise<AdminSession> => {
@@ -39,7 +46,7 @@ export const getAdminSession = cache(async (): Promise<AdminSession> => {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user) return { supabase, user: null, isAdmin: false, scopes: [] };
+  if (!user) return { supabase, user: null, isAdmin: false, scopes: [], mfa: "ok" };
 
   const { data: profile } = await supabase
     .from("profiles")
@@ -49,7 +56,8 @@ export const getAdminSession = cache(async (): Promise<AdminSession> => {
 
   // A suspended member (banned_at) is a non-admin until reinstated.
   const isAdmin = profile?.role === "admin" && !profile.banned_at;
-  return { supabase, user, isAdmin, scopes: isAdmin ? scopesFromRow(profile?.admin_scopes) : [] };
+  const mfa: MfaVerdict = isAdmin ? await adminMfa(supabase, user) : "ok";
+  return { supabase, user, isAdmin, scopes: isAdmin ? scopesFromRow(profile?.admin_scopes) : [], mfa };
 });
 
 /**
@@ -68,5 +76,7 @@ export const getAdminSession = cache(async (): Promise<AdminSession> => {
 export async function requireAdmin(section?: ConsoleSection): Promise<AdminSession & { user: User }> {
   const session = await getAdminSession();
   if (!session.user || !session.isAdmin || !canOpen(session.scopes, section)) notFound();
+  // The second step before the page's first query (src/lib/admin/mfa.ts).
+  if (session.mfa !== "ok") redirect({ href: "/mfa", locale: asAppLocale(await getLocale()) });
   return session as AdminSession & { user: User };
 }

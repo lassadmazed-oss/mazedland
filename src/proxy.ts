@@ -191,6 +191,7 @@ export async function proxy(req: NextRequest) {
   let authUserId: string | null = null;
   let authUserEmail: string | null = null;
   let isAdmin = false;
+  let needsCode = false;
 
   if (hasAuthCookie) {
     const supabase = createServerClient(url, key, {
@@ -221,6 +222,12 @@ export async function proxy(req: NextRequest) {
       if (adminMatch && authUserId) {
         const { data: profile } = await supabase.from("profiles").select("role").eq("id", authUserId).maybeSingle();
         isAdmin = profile?.role === "admin";
+        // An admin who set up the authenticator app types its code first (src/lib/admin/mfa.ts).
+        // Read from the session itself; the layout and every page check again with the Auth server.
+        if (isAdmin) {
+          const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+          needsCode = aal?.nextLevel === "aal2" && aal.currentLevel !== "aal2";
+        }
       }
     } catch (err) {
       mwLog.warn(`session refresh failed: ${err instanceof Error ? err.message : err}`);
@@ -279,6 +286,14 @@ export async function proxy(req: NextRequest) {
       : new URL(`/${adminMatch[1].toLowerCase()}/login?next=${encodeURIComponent(`${pathname}${search}`)}`, req.url);
     mwLog.info(`admin-gate ${pathname} → ${target.pathname}`);
     return NextResponse.redirect(target, 307);
+  }
+  if (adminMatch && needsCode) {
+    const target = new URL(`/${adminMatch[1].toLowerCase()}/mfa?next=${encodeURIComponent(`${pathname}${search}`)}`, req.url);
+    mwLog.info(`admin-mfa ${pathname} → ${target.pathname}`);
+    const out = NextResponse.redirect(target, 307);
+    // A refreshed token set above must reach the browser with the redirect.
+    for (const c of res.cookies.getAll()) out.cookies.set(c);
+    return out;
   }
 
   // The KYC entry-page gate that stood here is gone with KYC. next.config
