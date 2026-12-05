@@ -7557,9 +7557,9 @@
     },
     "kpiHint": {
       "visitors": "Un visiteur = une clé par jour (adresse et navigateur, chiffrés, sans cookie), ou l'identifiant du navigateur quand il a accepté les statistiques. L'équipe n'est pas comptée.",
-      "conv_contact": "Numéros affichés + visites demandées, pour 100 annonces ouvertes.",
-      "conv_search": "Annonces ouvertes pour 100 recherches.",
-      "conv_publish": "Annonces publiées pour 100 formulaires commencés.",
+      "conv_contact": "Sur 100 visiteurs qui ont ouvert une annonce, combien ont affiché un numéro, écrit, demandé une visite ou proposé un prix.",
+      "conv_search": "Sur 100 visiteurs qui ont fait une recherche, combien ont ouvert une annonce ensuite.",
+      "conv_publish": "Sur 100 personnes qui ont ouvert le formulaire, combien ont leur annonce en ligne. Les annonces ajoutées par l'équipe ne comptent pas.",
       "revenue": "Paiements validés sur la période, en dinars."
     },
     "insights": {

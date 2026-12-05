@@ -165,6 +165,15 @@ export type Sources = {
 export const sources = (admin: SupabaseClient, p: Period, limit: number) =>
   rpc<Sources>(admin, "analytics_sources", { p_from: iso(p.from), p_to: iso(p.to), p_limit: limit });
 
+/** The Overview's conversions, people over people from the same events (0237). */
+export type Conversions = {
+  searchers: number; searchers_viewed: number;
+  viewers: number; viewers_contacted: number;
+  form_started: number; form_sent: number; form_published: number;
+};
+export const conversions = (admin: SupabaseClient, from: Date, to: Date) =>
+  rpc<Conversions>(admin, "analytics_conversions", { p_from: iso(from), p_to: iso(to) });
+
 // ── Google ───────────────────────────────────────────────────────────────────
 
 export type Ga4Status =
