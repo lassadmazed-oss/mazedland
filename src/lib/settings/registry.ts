@@ -376,6 +376,8 @@ export const SETTINGS = {
   // The smallest area the team may record (2026-12-05): « 1 » typed for « I don't know » put « 1 m² » on 1 959 annonces.
   // A smaller number is saved as no area at all, and the annonce shows none.
   prospect_area_min: { group: "limits", type: "int", default: 10, min: 1, max: 100, unit: "sqm", choices: [5, 10, 20, 30], client: true, href: "/admin/prospection" },
+  // A price the team types under this is no price: the annonce says « السوم عند الطلب » (39 said « 1 DT », 2026-12-05).
+  prospect_price_min: { group: "limits", type: "int", default: 50, min: 1, max: 10000, unit: "tnd", choices: [10, 50, 100, 500], client: true, href: "/admin/prospection" },
   // The team of Mazed Immo publishes past an owner's free places (2026-11-16): its members are staff with an admin
   // account, not sellers. Off: only the whole-console admin does, a member is held to the owner's places (402).
   // The moderation is unchanged either way: an annonce still waits for an admin when auto-publication is off.

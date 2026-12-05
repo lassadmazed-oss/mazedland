@@ -11,7 +11,7 @@ import { useSetting } from "@/components/settings/SettingsProvider";
 import { formatDate } from "@/lib/utils";
 import { annoncePhotoUrl } from "@/lib/imageUrl";
 import type { PhotoCheckResult } from "@/lib/prospection/photoCheck.server";
-import type { ListingDraft } from "@/lib/ai/listing";
+import type { ProspectDraft } from "@/lib/prospection/model";
 import {
   CHANNELS, confirmBlockers, looksLikeAgency, publishBlockers, type Channel, type LeadStatus,
 } from "@/lib/prospection/model";
@@ -69,7 +69,7 @@ const STEPS = ["draft", "write", "yes", "publish"] as const;
 
 export function LeadWorkspace(props: {
   lead: Lead;
-  draft: ListingDraft;
+  draft: ProspectDraft;
   photos: UploadedPhoto[];
   events: WorkspaceEvent[];
   warnings: Warnings;
@@ -110,6 +110,15 @@ export function LeadWorkspace(props: {
   const [governorate, setGovernorate] = useState(draft.governorate ?? "");
   const [delegation, setDelegation] = useState(draft.delegation ?? "");
   const [price, setPrice] = useState(draft.price != null ? String(draft.price) : "");
+  // « السوم عند الطلب » chosen on purpose, when the site offers it for this deal (price_on_request_sale / _rent).
+  const [onRequest, setOnRequest] = useState(draft.priceOnRequest === true);
+  const onRequestSale = useSetting("price_on_request_sale");
+  const onRequestRent = useSetting("price_on_request_rent");
+  const onRequestAllowed = deal === "rent" ? onRequestRent : onRequestSale;
+  const priceOnRequest = onRequest && onRequestAllowed;
+  // « 1 » typed for « I don't know » put « 1 DT » on 39 annonces: under the console's floor it is « sur demande ».
+  const minPrice = useSetting("prospect_price_min");
+  const priceTooSmall = !priceOnRequest && price.trim() !== "" && Number.isFinite(Number(price)) && Number(price) < minPrice;
   const [area, setArea] = useState(draft.areaSqm != null ? String(draft.areaSqm) : "");
   // « 1 » typed for « I don't know » put « 1 m² » on annonces: under the console's floor nothing is saved.
   const minArea = useSetting("prospect_area_min");
@@ -186,7 +195,7 @@ export function LeadWorkspace(props: {
     const n = (v: string) => (v.trim() === "" || !Number.isFinite(Number(v)) ? null : Number(v));
     return {
       deal, categorySlug: category || null, governorate: governorate || null, delegation: delegation.trim() || null,
-      price: n(price), areaSqm: areaTooSmall ? null : n(area), rooms: n(rooms), bathrooms: n(bathrooms),
+      price: priceOnRequest || priceTooSmall ? null : n(price), priceOnRequest: priceOnRequest || priceTooSmall, areaSqm: areaTooSmall ? null : n(area), rooms: n(rooms), bathrooms: n(bathrooms),
       title: title.trim() || null, description: description.trim() || null,
     };
   };
@@ -315,10 +324,10 @@ export function LeadWorkspace(props: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [photos, pending]);
 
-  const draftNow = useMemo(() => ({ ...draft, deal, categorySlug: category || null, governorate: governorate || null, title: title.trim() || null, price: price.trim() === "" ? null : Number(price) }), [draft, deal, category, governorate, title, price]);
+  const draftNow = useMemo(() => ({ ...draft, deal, categorySlug: category || null, governorate: governorate || null, title: title.trim() || null, price: priceOnRequest || priceTooSmall || price.trim() === "" ? null : Number(price), priceOnRequest: priceOnRequest || priceTooSmall }), [draft, deal, category, governorate, title, price, priceOnRequest, priceTooSmall]);
   const confirmHints = confirmBlockers({ status: lead.status, phone: phone ? phone : null, doNotContact: warnings.doNotContact, draft: draftNow, reply, channel: replyChannel || null });
   const publishHints = publishBlockers({
-    status: lead.status, hasListing: !!lead.listingId, photoCount: photos.length, minPhotos, photosChecked: checkedNoPhone && checkedNoMark, draft: draftNow,
+    status: lead.status, hasListing: !!lead.listingId, photoCount: photos.length, minPhotos, photosChecked: checkedNoPhone && checkedNoMark, draft: draftNow, onRequestAllowed,
   });
   const waUrl = lead.phone ? `https://wa.me/${lead.phone.replace(/\D/g, "")}?text=${encodeURIComponent(ask)}` : null;
   const smsUrl = lead.phone ? `sms:${lead.phone}?body=${encodeURIComponent(ask)}` : null;
@@ -531,9 +540,43 @@ export function LeadWorkspace(props: {
                   {governorates.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
                 </select>
               </label>
-              <label className={label}>{t("work.price")}
-                <input value={price} onChange={(e) => setPrice(e.target.value)} inputMode="decimal" dir="ltr" disabled={locked} className={field} />
-              </label>
+              <div>
+                <span className={label}>{t("work.price")}</span>
+                {onRequestAllowed && (
+                  <div className="mt-1 grid grid-cols-2 gap-2" role="group" aria-label={t("work.price")}>
+                    {([false, true] as const).map((asked) => (
+                      <button
+                        key={String(asked)}
+                        type="button"
+                        aria-pressed={priceOnRequest === asked}
+                        onClick={() => setOnRequest(asked)}
+                        disabled={locked}
+                        className={`flex h-10 items-center justify-center rounded-xl border px-2 text-[13px] font-bold transition disabled:opacity-60 ${
+                          priceOnRequest === asked
+                            ? "border-[var(--gold)] bg-[var(--gold)] text-[var(--background)]"
+                            : "border-border bg-surface text-foreground hover:border-[var(--gold-soft)]"
+                        }`}
+                      >
+                        {t(asked ? "work.priceMode.onRequest" : "work.priceMode.amount")}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {priceOnRequest ? (
+                  <p className="mt-1.5 text-[12px] text-muted">{t("work.priceOnRequestNote")}</p>
+                ) : (
+                  <label className="block">
+                    <span className="sr-only">{t("work.price")}</span>
+                    <input value={price} onChange={(e) => setPrice(e.target.value)} inputMode="decimal" dir="ltr" disabled={locked} className={field} aria-invalid={priceTooSmall || undefined} />
+                    {priceTooSmall ? (
+                      <span className="mt-1 flex items-start gap-1 text-[12px] font-normal text-[var(--tone-bad)]">
+                        <CircleAlert className="mt-0.5 size-3.5 shrink-0" />
+                        {t("work.priceTooSmall", { min: minPrice })}
+                      </span>
+                    ) : null}
+                  </label>
+                )}
+              </div>
               <label className={label}>{t("work.area")}
                 <input value={area} onChange={(e) => setArea(e.target.value)} inputMode="decimal" dir="ltr" disabled={locked} className={field} aria-invalid={areaTooSmall || undefined} />
                 {areaTooSmall ? (

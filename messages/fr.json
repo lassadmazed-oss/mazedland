@@ -6654,6 +6654,10 @@
       "label": "Surface la plus petite que l'équipe peut saisir",
       "hint": "En dessous, la surface est enregistrée vide et l'annonce n'en montre aucune : « 1 » tapé pour « je ne sais pas » affichait « 1 m² »."
     },
+    "prospect_price_min": {
+      "label": "Prix le plus petit que l'équipe peut saisir",
+      "hint": "En dessous, l'annonce est enregistrée « Prix sur demande » : « 1 » tapé pour « je ne sais pas » affichait « 1 DT » (39 annonces corrigées le 5 décembre)."
+    },
     "prospect_team_unlimited": {
       "label": "L'équipe publie au-delà de la limite du propriétaire",
       "hint": "Les comptes de l'équipe (admins de Prospection) peuvent publier pour un propriétaire plus que ses deux annonces gratuites : c'est l'équipe de Mazed Immo, pas un vendeur. La modération ne change pas : l'annonce attend un admin tant que la publication automatique est coupée. Coupé : le membre s'arrête à la limite du propriétaire, seul l'admin principal la dépasse."
@@ -8909,6 +8913,12 @@
       "price": "Prix (DT)",
       "area": "Surface (m²)",
       "areaTooSmall": "Moins de {min} m² n'est pas enregistré : surface inconnue, laissez vide.",
+      "priceMode": {
+        "amount": "Prix connu",
+        "onRequest": "Prix sur demande"
+      },
+      "priceOnRequestNote": "L'annonce affichera « Prix sur demande » au lieu d'un montant.",
+      "priceTooSmall": "Moins de {min} DT : enregistré comme « Prix sur demande ».",
       "rooms": "Pièces",
       "bathrooms": "Salles de bain",
       "titleField": "Titre",
@@ -8983,7 +8993,7 @@
         "no_listing": "le brouillon n'existe pas",
         "photos": "au moins {min} photos",
         "photos_not_checked": "regarder les photos et cocher les deux cases",
-        "no_price": "le prix"
+        "no_price": "le prix (ou « Prix sur demande »)"
       },
       "publishedSms": "L'annonce est en ligne et le propriétaire a reçu son SMS.",
       "publishedNoSms": "L'annonce est en ligne, mais le SMS n'est pas parti ({error}). Renvoyez-le depuis la fiche.",

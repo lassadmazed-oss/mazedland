@@ -124,11 +124,19 @@ export function fillTemplate(template: string, vars: Record<string, string | nul
 // ── The draft ───────────────────────────────────────────────────────────────
 
 /**
- * A stored draft read back safely: jsonb can hold anything, and the team edits it by hand.
- * `minArea` (the console's prospect_area_min) is given where the team's typing is saved:
- * a smaller area is « unknown », never « 1 m² » on the annonce.
+ * The team's draft: the assistant's fields, plus « السوم عند الطلب » chosen on
+ * purpose. Before that choice existed the team typed « 1 » for an unknown price,
+ * and 39 annonces said « 1 DT » (owner, 2026-12-05).
  */
-export function readDraft(raw: unknown, opts: { minArea?: number } = {}): ListingDraft {
+export type ProspectDraft = ListingDraft & { priceOnRequest: boolean };
+
+/**
+ * A stored draft read back safely: jsonb can hold anything, and the team edits it by hand.
+ * Given where the team's typing is saved:
+ * - `minArea` (prospect_area_min): a smaller area is « unknown », never « 1 m² » on the annonce;
+ * - `minPrice` (prospect_price_min): a smaller price is no price — « السوم عند الطلب ».
+ */
+export function readDraft(raw: unknown, opts: { minArea?: number; minPrice?: number } = {}): ProspectDraft {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const str = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
   const num = (v: unknown, min: number, max: number) => {
@@ -139,12 +147,20 @@ export function readDraft(raw: unknown, opts: { minArea?: number } = {}): Listin
   const l = (r.legal && typeof r.legal === "object" ? r.legal : {}) as Record<string, unknown>;
   for (const k of ["titled", "buildable", "serviced"] as const) if (typeof l[k] === "boolean") legal[k] = l[k] as boolean;
   const furnished = r.furnished;
+  let price = num(r.price, 0, 1_000_000_000);
+  let priceOnRequest = r.priceOnRequest === true;
+  if (priceOnRequest) price = null;
+  else if (price != null && opts.minPrice != null && price < opts.minPrice) {
+    price = null;
+    priceOnRequest = true;
+  }
   return {
     deal: r.deal === "rent" ? "rent" : "sale",
     categorySlug: str(r.categorySlug, 60),
     governorate: str(r.governorate, 60),
     delegation: str(r.delegation, 80),
-    price: num(r.price, 0, 1_000_000_000),
+    price,
+    priceOnRequest,
     areaSqm: num(r.areaSqm, Math.max(1, opts.minArea ?? 1), 10_000_000),
     rooms: num(r.rooms, 0, 50),
     bathrooms: num(r.bathrooms, 0, 20),
@@ -172,7 +188,7 @@ export function readDraft(raw: unknown, opts: { minArea?: number } = {}): Listin
  * the columns a seller's would.
  */
 export function draftToListingBody(
-  d: ListingDraft,
+  d: ListingDraft & { priceOnRequest?: boolean },
   o: { categoryId: string; contactName: string | null; contactPhone: string },
 ): ListingBody {
   const attributes: Record<string, number | boolean> = {};
@@ -193,8 +209,8 @@ export function draftToListingBody(
     category_id: o.categoryId,
     title: d.title,
     description: d.description,
-    price: d.price,
-    price_on_request: d.price == null,
+    price: d.priceOnRequest ? null : d.price,
+    price_on_request: d.priceOnRequest === true || d.price == null,
     negotiable: true,
     deal_type: d.deal,
     governorate: d.governorate,
@@ -259,14 +275,17 @@ export function publishBlockers(input: {
   photoCount: number;
   minPhotos: number;
   photosChecked: boolean;
-  draft: ListingDraft;
+  draft: ListingDraft & { priceOnRequest?: boolean };
+  /** The site's own switch for this deal (price_on_request_sale / _rent): off, a price is required. */
+  onRequestAllowed?: boolean;
 }): PublishBlocker[] {
   const out: PublishBlocker[] = [];
   if (input.status !== "confirmed") out.push("wrong_step");
   if (!input.hasListing) out.push("no_listing");
   if (input.photoCount < Math.max(1, input.minPhotos)) out.push("photos");
   if (!input.photosChecked) out.push("photos_not_checked");
-  if (input.draft.price == null) out.push("no_price");
+  // No price: fine only when « السوم عند الطلب » was chosen and the site offers it.
+  if (input.draft.price == null && !(input.draft.priceOnRequest && input.onRequestAllowed !== false)) out.push("no_price");
   return out;
 }
 
