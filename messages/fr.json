@@ -1485,7 +1485,7 @@
     },
     "request_match": {
       "title": "Un bien correspond à votre demande",
-      "body": "« {title} » vient d'être publié et correspond à votre demande.",
+      "body": "« {title} » vient d'être publié et correspond à votre demande.",
       "many": {
         "title": "{count} nouvelles annonces pour votre demande aujourd'hui",
         "body": "La dernière : « {title} ». Retrouvez-les toutes dans vos demandes."
@@ -2359,7 +2359,7 @@
         },
         "cookies": {
           "title": "7. Cookies",
-          "body": "Nous utilisons des cookies essentiels au fonctionnement du site (session, préférences). Pour comprendre comment le site est utilisé, nous utilisons aussi Google Analytics (Google) : pages vues, recherches, clics sur « Afficher le numéro » ou WhatsApp, partages. Votre nom, votre téléphone et votre e-mail ne lui sont jamais envoyés, et rien ne sert à la publicité. Quand le site vous demande votre accord, Google ne se charge qu'après « Accepter » ; vous pouvez changer d'avis à tout moment sur la page Politique de confidentialité."
+          "body": "Nous utilisons des cookies essentiels au fonctionnement du site (session, préférences). Pour comprendre comment le site est utilisé, nous utilisons aussi Google Analytics (Google) : pages vues, recherches, clics sur « Afficher le numéro » ou WhatsApp, partages. Votre nom, votre téléphone et votre e-mail ne lui sont jamais envoyés, et rien ne sert à la publicité. Quand le site vous demande votre accord, Google ne se charge qu'après « Accepter » ; vous pouvez changer d'avis à tout moment sur la page Politique de confidentialité. Le site compte aussi ses propres visites, sans cookie et sans rien garder dans votre navigateur : une clé chiffrée faite de l'adresse et du navigateur, qui change chaque jour, et le nom du site d'où vous arrivez. Elle ne permet pas de savoir qui vous êtes et ne sert qu'aux statistiques du site."
         }
       }
     }
@@ -6392,7 +6392,19 @@
     },
     "analytics_events_consent": {
       "label": "Attendre le oui du visiteur",
-      "hint": "Activé (par défaut) : rien ne part du navigateur avant « Accepter » quand la réponse est demandée. Désactivé : le site compte tout le monde, de façon pseudonyme, avec une clé qui change chaque jour et sans cookie."
+      "hint": "Désactivé (par défaut depuis décembre 2026) : le site compte tout le monde, de façon pseudonyme, avec une clé qui change chaque jour et sans cookie. Activé : rien ne part du navigateur avant « Accepter » — environ un visiteur sur six seulement est alors compté."
+    },
+    "analytics_count_refusals": {
+      "label": "Compter aussi ceux qui refusent",
+      "hint": "« Refuser » coupe Google et efface l'identifiant du navigateur. En marche : le compte sans cookie continue quand même, et le nombre de refus apparaît dans Statistiques → Comptes. Coupé : après un refus, plus rien n'est compté."
+    },
+    "analytics_exclude_team": {
+      "label": "Ne pas compter l'équipe",
+      "hint": "Les appareils où un admin a ouvert la console (marqués pour un an) et les admins connectés ne sont comptés ni par le site ni par Google."
+    },
+    "analytics_capture_sources": {
+      "label": "Noter d'où viennent les visiteurs",
+      "hint": "La première page d'une visite garde sa source : le site d'avant (son nom seulement), les mots utm_… du lien, le navigateur de Facebook ou d'Instagram. Visible dans Statistiques → Trafic."
     },
     "analytics_events_days": {
       "label": "Conservation des événements",
@@ -7213,7 +7225,7 @@
     "decline": "Refuser",
     "choiceTitle": "Votre choix pour Google Analytics",
     "choiceGranted": "Vous avez accepté la mesure d'audience.",
-    "choiceDenied": "Vous avez refusé la mesure d'audience : Google ne se charge pas.",
+    "choiceDenied": "Vous avez refusé Google Analytics : il ne se charge pas.",
     "choiceNone": "Vous n'avez pas encore répondu : Google ne se charge pas.",
     "choiceDefault": "La mesure d'audience est active. Vous pouvez la refuser.",
     "withdraw": "Refuser la mesure",
@@ -7494,7 +7506,7 @@
       "empty": "Rien sur cette période.",
       "previous": "période précédente",
       "na": "—",
-      "sinceEvents": "Compté par le site depuis le 1er novembre 2026 ; avant, seuls les tableaux de l'ancien compteur existent.",
+      "sinceEvents": "Compté par le site depuis le 1er novembre 2026. Jusqu'à début décembre 2026, seuls les visiteurs qui avaient accepté étaient comptés : les chiffres montent d'un coup ensuite.",
       "sale": "Vente",
       "rent": "Location",
       "all": "Tout",
@@ -7544,7 +7556,7 @@
       "conv_publish": "Formulaire → publication"
     },
     "kpiHint": {
-      "visitors": "Un visiteur = une clé par jour, ou l'identifiant du navigateur quand il a accepté les statistiques.",
+      "visitors": "Un visiteur = une clé par jour (adresse et navigateur, chiffrés, sans cookie), ou l'identifiant du navigateur quand il a accepté les statistiques. L'équipe n'est pas comptée.",
       "conv_contact": "Numéros affichés + visites demandées, pour 100 annonces ouvertes.",
       "conv_search": "Annonces ouvertes pour 100 recherches.",
       "conv_publish": "Annonces publiées pour 100 formulaires commencés.",
@@ -7629,6 +7641,46 @@
         "language": "Langue",
         "term": "Mots",
         "count": "Nombre"
+      }
+    },
+    "sources": {
+      "title": "D'où viennent les visiteurs",
+      "hint": "Compté par le site, sans cookie : chaque visiteur une fois, par la première page de sa visite. L'équipe n'est pas comptée.",
+      "byChannel": "{count} visiteurs dont on connaît la source",
+      "share": "{pct} des visiteurs",
+      "viewed": "{pct} ont ouvert une annonce",
+      "contacted": "{pct} ont contacté",
+      "paid": "dont {count} par une pub payée",
+      "unknown": "{count} autres visiteurs sont arrivés avant le compte des sources : source inconnue.",
+      "daily": "Visiteurs par jour et par source",
+      "others": "Autres",
+      "empty": "Pas encore de source sur cette période : le site les note depuis cette version.",
+      "campaigns": "Campagnes (liens utm_…)",
+      "campaignsHint": "Ajoutez <code>?utm_source=facebook&utm_campaign=sfax</code> à un lien que vous publiez pour le retrouver ici.",
+      "noCampaign": "Aucun lien marqué sur cette période.",
+      "referrers": "Sites qui envoient des visiteurs",
+      "landingPages": "Pages d'arrivée",
+      "more": "Tout voir",
+      "cols": {
+        "visitors": "Visiteurs",
+        "contacted": "Ont contacté",
+        "site": "Site",
+        "channel": "Source",
+        "page": "Page"
+      },
+      "channels": {
+        "facebook": "Facebook",
+        "instagram": "Instagram",
+        "tiktok": "TikTok",
+        "whatsapp": "WhatsApp",
+        "google": "Google",
+        "search": "Autres moteurs (Bing…)",
+        "ai": "Assistants IA (ChatGPT…)",
+        "social": "Autres réseaux",
+        "email": "E-mail / SMS",
+        "campaign": "Campagne (autre)",
+        "referral": "Autres sites",
+        "direct": "Direct (adresse tapée, favori)"
       }
     },
     "marketplace": {

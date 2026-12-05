@@ -11,6 +11,7 @@ import * as q from "@/lib/analytics/queries";
 import { formatters } from "../format";
 import { Funnel, LineChart } from "@/components/charts/Charts";
 import { Card, ErrorNote, errorText, Grid, KpiTile, Section } from "../ui";
+import { SourcesSummary } from "./Sources";
 
 /**
  * The first tab: what to retain, the figures of the period against the
@@ -19,7 +20,7 @@ import { Card, ErrorNote, errorText, Grid, KpiTile, Section } from "../ui";
 export async function Overview({ admin, period, settings, locale }: { admin: SupabaseClient; period: Period; settings: Settings; locale: string }) {
   const t = await getTranslations("adminAnalytics");
   const f = formatters(locale, t("common.tnd"));
-  let data: [q.Kpis, q.Kpis, q.DayPoint[], q.WeekPoint[], q.Marketplace, q.Demand, q.Pro];
+  let data: [q.Kpis, q.Kpis, q.DayPoint[], q.WeekPoint[], q.Marketplace, q.Demand, q.Pro, q.Sources | null];
   try {
     data = await Promise.all([
       q.kpis(admin, period.from, period.to),
@@ -30,11 +31,13 @@ export async function Overview({ admin, period, settings, locale }: { admin: Sup
       q.marketplace(admin, period, settings.analytics_expiring_days),
       q.demand(admin, period, settings.analytics_top_limit, settings.reactive_hours),
       q.pro(admin, period),
+      // The sources' short version; the « Trafic » tab says it when it cannot be read.
+      q.sources(admin, period, settings.analytics_top_limit).catch(() => null),
     ]);
   } catch (e) {
     return <ErrorNote text={t("error", { message: errorText(e) })} />;
   }
-  const [cur, prev, series, weeks, market, demand, pro] = data;
+  const [cur, prev, series, weeks, market, demand, pro, sources] = data;
 
   // ── Insights ──
   const thisWeek = weeks[weeks.length - 1] ?? {};
@@ -140,6 +143,8 @@ export async function Overview({ admin, period, settings, locale }: { admin: Sup
           {tile("paid_count")}
         </div>
       </Section>
+
+      {sources && <SourcesSummary sources={sources} period={period} f={f} />}
 
       <Section title={t("overview.convTitle")}>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">

@@ -7,7 +7,7 @@ import { clientIp } from "@/lib/clientIp";
 import { getSettings } from "@/lib/settings/server";
 import { isSupabaseAuthCookie } from "@/lib/supabase/session-cookie";
 import { tunisDay } from "@/lib/analytics/period";
-import { dailyVisitorKey, deviceOf, insertEventRows, readBatch, rowsFromBatch } from "@/lib/analytics/server-events";
+import { dailyVisitorKey, deviceOf, insertEventRows, isTeamRequest, profileRole, readBatch, rowsFromBatch } from "@/lib/analytics/server-events";
 
 /**
  * POST /api/events — a browser's batch of the site's own analytics events
@@ -26,7 +26,9 @@ import { dailyVisitorKey, deviceOf, insertEventRows, readBatch, rowsFromBatch } 
  * Who sent it: the signed-in account when there is a session cookie (one
  * auth round trip per batch, not per event), else a key made of the address
  * and the browser, salted and hashed, that changes every day (Tunis) — or
- * the random id a visitor who accepted analytics carries (`cid`).
+ * the random id a visitor who accepted analytics carries (`cid`). The team
+ * is not counted (src/lib/analytics/team.ts), and the first page of a visit
+ * keeps where it came from, classified here (src/lib/analytics/source.ts).
  */
 const ok = () => new NextResponse(null, { status: 204 });
 
@@ -77,9 +79,16 @@ export async function POST(req: NextRequest) {
       userId = null;
     }
   }
+  // The team's own browsing is not the market's (analytics_exclude_team): a
+  // device the console marked, or an admin signed in, is dropped here too —
+  // the page stops sending, but an old tab or a cached page may not know yet.
+  if (settings.analytics_exclude_team && (await isTeamRequest(req.headers.get("cookie"), userId, profileRole))) return ok();
+
   const visitorKey = userId ? `u:${userId}` : cid ? `c:${cid}` : anonKey;
   const categories = events.some((e) => "cat" in e.p) ? await categorySlugs(admin) : undefined;
 
-  await insertEventRows(rowsFromBatch(events, { userId, visitorKey, device, now: Date.now(), categories }));
+  await insertEventRows(
+    rowsFromBatch(events, { userId, visitorKey, device, now: Date.now(), categories, ua, sources: settings.analytics_capture_sources }),
+  );
   return ok();
 }

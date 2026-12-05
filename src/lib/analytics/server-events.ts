@@ -3,7 +3,10 @@ import { after, type NextRequest } from "next/server";
 import { getServiceSupabase } from "@/lib/supabase/admin";
 import { log } from "@/lib/log";
 import { TUNISIAN_GOVERNORATES } from "@/lib/tunisia";
+import { getSettings } from "@/lib/settings/server";
 import { cleanParams, cleanPath, EVENT_NAME_PATTERN, isUuid, MAX_BATCH, type EventName, type QueuedEvent } from "./events";
+import { cleanLanding, LANDING_KEYS } from "./source";
+import { hasTeamMark } from "./team";
 
 /**
  * The server side of the site's own count (0204 site_events).
@@ -108,10 +111,34 @@ export type EventRow = {
   created_at?: string;
 };
 
+/**
+ * An event's parameters with the landing fields (./source.ts) checked: a page
+ * view that says it opened a visit keeps them, classified with the browser
+ * string (`src`, `paid`); any other event, or a page view when the sources
+ * are not counted, loses them. Pure.
+ */
+export function withLanding(name: string, p: QueuedEvent["p"], ua: string | null | undefined, capture: boolean): QueuedEvent["p"] {
+  const out: QueuedEvent["p"] = { ...p };
+  for (const k of LANDING_KEYS) delete out[k];
+  if (!capture || name !== "page_view") return out;
+  const landing = cleanLanding(p, ua);
+  return landing ? { ...out, ...landing } : out;
+}
+
 /** A batch's events as rows, with the server-side facts filled in. Pure. */
 export function rowsFromBatch(
   events: readonly QueuedEvent[],
-  ctx: { userId: string | null; visitorKey: string | null; device: Device; now: number; categories?: ReadonlySet<string> },
+  ctx: {
+    userId: string | null;
+    visitorKey: string | null;
+    device: Device;
+    now: number;
+    categories?: ReadonlySet<string>;
+    /** The browser string, for the landing's channel (an in-app browser names its app). */
+    ua?: string | null;
+    /** analytics_capture_sources */
+    sources?: boolean;
+  },
 ): EventRow[] {
   return events.map((e) => ({
     name: e.n,
@@ -122,10 +149,37 @@ export function rowsFromBatch(
     locale: localeOf(e.path),
     device: ctx.device,
     path: cleanPath(e.path ?? "/"),
-    params: cleanServerParams(cleanParams(e.p), ctx.categories),
+    params: withLanding(e.n, cleanServerParams(cleanParams(e.p), ctx.categories), ctx.ua, ctx.sources === true),
     // `t` is how long before the batch left the browser; 0 is the send itself.
     created_at: new Date(ctx.now - Math.min(Math.max(0, Number(e.t) || 0), 600_000)).toISOString(),
   }));
+}
+
+/**
+ * Whether a request comes from the team (src/lib/analytics/team.ts): the
+ * device's mark, or a signed-in admin. Reads the profile only when there is
+ * an account and no mark. Never throws: unsure is « not the team ».
+ */
+export async function isTeamRequest(
+  cookieHeader: string | null,
+  userId: string | null,
+  roleOf: (id: string) => Promise<string | null>,
+): Promise<boolean> {
+  if (hasTeamMark(cookieHeader)) return true;
+  if (!userId) return false;
+  try {
+    return (await roleOf(userId)) === "admin";
+  } catch {
+    return false;
+  }
+}
+
+/** An account's role, read with the service client. */
+export async function profileRole(id: string): Promise<string | null> {
+  const admin = getServiceSupabase();
+  if (!admin) return null;
+  const { data } = await admin.from("profiles").select("role").eq("id", id).maybeSingle();
+  return (data as { role?: string } | null)?.role ?? null;
 }
 
 /** Inserts rows with the service client, never throwing. */
@@ -183,5 +237,11 @@ export function recordServerEvent(
     path: path ? cleanPath(path) : null,
     params: cleanServerParams(cleanParams(input.params)),
   };
-  later(() => insertEventRows([row]));
+  const cookieHeader = req?.headers.get("cookie") ?? null;
+  later(async () => {
+    // The team's sign-ins and receipts are not the market's (analytics_exclude_team).
+    const settings = await getSettings().catch(() => null);
+    if (settings?.analytics_exclude_team && (await isTeamRequest(cookieHeader, row.user_id, profileRole))) return;
+    await insertEventRows([row]);
+  });
 }

@@ -152,6 +152,19 @@ export const demand = (admin: SupabaseClient, p: Period, limit: number, fastHour
 export const pro = (admin: SupabaseClient, p: Period) => rpc<Pro>(admin, "analytics_pro", { p_from: iso(p.from), p_to: iso(p.to) });
 export const users = (admin: SupabaseClient, p: Period) => rpc<Users>(admin, "analytics_users", { p_from: iso(p.from), p_to: iso(p.to) });
 
+/** Where the period's visitors came from (0236, src/lib/analytics/source.ts). */
+export type Sources = {
+  visitors: number;
+  with_source: number;
+  channels: { src: string; visitors: number; paid: number; viewed: number; contacted: number }[];
+  campaigns: { source: string | null; medium: string | null; campaign: string | null; visitors: number; contacted: number }[];
+  referrers: { host: string; src: string; visitors: number }[];
+  landing_pages: { path: string; visitors: number }[];
+  daily: { day: string; src: string; visitors: number }[];
+};
+export const sources = (admin: SupabaseClient, p: Period, limit: number) =>
+  rpc<Sources>(admin, "analytics_sources", { p_from: iso(p.from), p_to: iso(p.to), p_limit: limit });
+
 // ── Google ───────────────────────────────────────────────────────────────────
 
 export type Ga4Status =

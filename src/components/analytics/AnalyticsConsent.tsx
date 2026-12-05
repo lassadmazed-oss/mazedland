@@ -9,13 +9,16 @@ import { useSetting } from "@/components/settings/SettingsProvider";
 import { useAnalytics } from "./GoogleAnalytics";
 
 /**
- * The answer, kept. A yes is counted; a no is not (nothing may leave after
- * it) and drops the browser's id, so a later yes is a new visitor.
+ * The answer, kept, and counted like any event: the queue decides whether it
+ * may leave (src/lib/analytics/events.ts — after a no, only the cookie-free
+ * count with analytics_count_refusals on hears it, so the console can say how
+ * many refuse). A no drops the browser's id, so a later yes is a new visitor.
  */
 function answer(v: Consent) {
   writeConsent(v);
-  if (v === "granted") trackEvent("consent", { answer: "granted" });
-  else forgetClientId();
+  // Google hears a yes only: after a no nothing goes to it.
+  trackEvent("consent", { answer: v }, {}, v === "granted" ? {} : { ga: false });
+  if (v !== "granted") forgetClientId();
 }
 
 /**

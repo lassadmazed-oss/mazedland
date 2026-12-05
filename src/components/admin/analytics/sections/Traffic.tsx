@@ -8,10 +8,13 @@ import { formatters } from "../format";
 import { Ga4Connect } from "../Ga4Connect";
 import { LineChart } from "@/components/charts/Charts";
 import { Card, Grid, KpiTile, Section, Table, type TableRow } from "../ui";
+import { SourcesSection } from "./Sources";
 
 /**
- * Google's reports, when the console is connected to the property; the way
- * to connect it otherwise. Either way the rest of the page is complete.
+ * Where the visitors come from as the site counts them (every visitor, no
+ * cookie — ./Sources.tsx), then Google's reports, when the console is
+ * connected to the property, or the way to connect it. Either way the rest
+ * of the page is complete.
  */
 export async function Traffic({ admin, period, settings, locale }: { admin: SupabaseClient; period: Period; settings: Settings; locale: string }) {
   const t = await getTranslations("adminAnalytics");
@@ -19,9 +22,12 @@ export async function Traffic({ admin, period, settings, locale }: { admin: Supa
   const status = q.ga4Status(settings.analytics_ga_property_id);
 
   const head = (
-    <Section title={t("traffic.title")} hint={t("traffic.description")}>
-      <Ga4Connect state={status.state} />
-    </Section>
+    <>
+      <SourcesSection admin={admin} period={period} limit={settings.analytics_top_limit} f={f} />
+      <Section title={t("traffic.title")} hint={t("traffic.description")}>
+        <Ga4Connect state={status.state} />
+      </Section>
+    </>
   );
   if (status.state !== "ready") return head;
 
