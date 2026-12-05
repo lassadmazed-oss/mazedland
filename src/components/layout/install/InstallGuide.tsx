@@ -8,7 +8,7 @@ import { usePathname } from "@/i18n/navigation";
 import { useSetting } from "@/components/settings/SettingsProvider";
 import { trackEvent } from "@/lib/analytics/events";
 import { chromeIntentUrl, fromAd, installContext, installSteps, type InstallContext } from "@/lib/pwa/context";
-import { guidePlan, mayShowOpenBrowser, OPENED_FLAG, safariMajor, withOpenedFlag, withoutOpenedFlag, type GuideStep } from "@/lib/pwa/guide";
+import { carouselStep, guidePlan, mayShowOpenBrowser, OPENED_FLAG, safariMajor, stepsKey, withOpenedFlag, withoutOpenedFlag, type GuideStep } from "@/lib/pwa/guide";
 import { promptInstall, useInstallState } from "../InstallButton";
 import { Scene, SCENE_H, type SceneLabels } from "./Scene";
 
@@ -320,7 +320,8 @@ export default function InstallGuide() {
                 {t("openNotWorking")}
               </button>
             ) : (
-              <StepCarousel key={useAlt ? "alt" : "main"} steps={steps} L={L} rtl={rtl} compact={plan.primary !== null} />
+              // A new list (the other version's pictures, or Chrome's own offer arriving) starts again at its first picture.
+              <StepCarousel key={stepsKey(steps)} steps={steps} L={L} rtl={rtl} compact={plan.primary !== null} />
             )}
 
             {plan.mode === "install" && plan.alt && (
@@ -371,10 +372,12 @@ function KeyIcon({ icon: Icon }: { icon: LucideIcon }) {
  */
 function StepCarousel({ steps, L, rtl, compact }: { steps: GuideStep[]; L: SceneLabels; rtl: boolean; compact: boolean }) {
   const t = useTranslations("installGuide");
-  const [i, setI] = useState(0);
+  const [at, setI] = useState(0);
   const [auto, setAuto] = useState(true);
   const down = useRef<number | null>(null);
   const n = steps.length;
+  // Never past the list, even for the one render before a new list remounts the carousel.
+  const i = carouselStep(at, n);
 
   useEffect(() => {
     if (!auto || n < 2) return;
@@ -385,11 +388,12 @@ function StepCarousel({ steps, L, rtl, compact }: { steps: GuideStep[]; L: Scene
 
   const go = (to: number) => {
     setAuto(false);
-    setI(Math.max(0, Math.min(n - 1, to)));
+    setI(carouselStep(to, n));
   };
   const Prev = rtl ? ChevronRight : ChevronLeft;
   const Next = rtl ? ChevronLeft : ChevronRight;
   const step = steps[i];
+  if (!step) return null;
 
   return (
     <div className="mt-4">

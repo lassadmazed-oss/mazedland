@@ -52,6 +52,22 @@ export type GuidePlan =
     };
 
 /**
+ * The picture the step carousel shows, always one of the list's. The list can
+ * shrink while the window is open: Android Chrome's own install offer arrives
+ * after the three « ⋮ » pictures have started turning, and the plan becomes one
+ * picture. Reading steps[2] of a one-step list crashed the whole page (six
+ * « reading 'text' » global errors, 2026-11-28 → 12-05).
+ */
+export function carouselStep(i: number, n: number): number {
+  return n <= 0 ? 0 : Math.min(Math.max(0, Math.trunc(i) || 0), n - 1);
+}
+
+/** What makes two step lists the same list: the carousel starts again at the first picture when it changes. */
+export function stepsKey(steps: readonly GuideStep[]): string {
+  return steps.map((s) => `${s.scene}:${s.text}`).join("|");
+}
+
+/**
  * Safari's major version from its user agent (« Version/26.1 »). iOS 26 froze
  * the system version in the user agent at 18_6, so Safari's own number is the
  * one that tells iOS 26 from 18. Null when there is none (Chrome for iOS…).
