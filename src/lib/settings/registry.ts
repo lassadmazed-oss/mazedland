@@ -245,6 +245,9 @@ export const SETTINGS = {
   compare_max: { group: "buyers", type: "int", default: 3, min: 2, max: 4, client: true },
   requests_max_active: { group: "buyers", type: "int", default: 10, min: 1, max: 50 },
   requests_days: { group: "buyers", type: "int", default: 60, min: 7, max: 365, unit: "days" },
+  // Notices a demande gets in one Tunisian day; the next annonces update the last one with
+  // a count (0235, 2026-12-05: one person got 125 in a day).
+  requests_match_alerts_per_day: { group: "buyers", type: "int", default: 1, min: 1, max: 50, unit: "per_day", choices: [1, 2, 3, 5, 10] },
   // Where « Enregistrer une demande » is offered besides the bottom of the
   // results (the owner, 2026-11-10: the demande was out of sight, fifteen
   // phone screens down the catalogue). A line above the results, a card among
@@ -429,6 +432,9 @@ export const SETTINGS = {
   // Adding to an agence's team says whether a phone number has an account (the members route).
   limit_member_adds_per_hour: { group: "limits", type: "int", default: 20, min: 1, max: 200, unit: "per_hour" },
   sms_daily_cap: { group: "limits", type: "int", default: 6, min: 0, max: 50, unit: "per_day" },
+  // The console's bell (0235, 2026-12-05): a notice that repeats — same kind, same title — while
+  // unread updates the one already there with a count, for this many hours. 0: one notice per event.
+  admin_notice_group_hours: { group: "limits", type: "int", default: 24, min: 0, max: 168, unit: "hours", choices: [0, 6, 12, 24, 48] },
   // The verification codes (/api/auth/phone/send): every one costs an SMS. The
   // ceiling for the whole site in a day — a script rotating numbers and addresses
   // stops here — and the countries a code may be sent to (the forms' dial codes).

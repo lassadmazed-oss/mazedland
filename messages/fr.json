@@ -805,6 +805,7 @@
     "delegation": "Délégation"
   },
   "notificationsUi": {
+    "repeats": "{n} fois",
     "title": "Notifications",
     "unreadAria": "{count} non lues",
     "deleteAll": "Supprimer tout",
@@ -1448,7 +1449,11 @@
     },
     "request_match": {
       "title": "Un bien correspond à votre demande",
-      "body": "« {title} » vient d'être publié et correspond à votre demande."
+      "body": "« {title} » vient d'être publié et correspond à votre demande.",
+      "many": {
+        "title": "{count} nouvelles annonces pour votre demande aujourd'hui",
+        "body": "La dernière : « {title} ». Retrouvez-les toutes dans vos demandes."
+      }
     },
     "social_published": {
       "title": "Votre annonce est sur les réseaux",
@@ -5800,6 +5805,10 @@
       "label": "Durée d'une demande",
       "hint": "Ensuite, l'acheteur n'est plus prévenu des nouvelles annonces."
     },
+    "requests_match_alerts_per_day": {
+      "label": "Alertes par demande et par jour",
+      "hint": "Combien de notifications une demande reçoit par jour pour les annonces qui lui correspondent. Au-delà, la dernière est mise à jour avec le nombre de nouvelles annonces, sans nouvelle alerte."
+    },
     "contact_whatsapp": {
       "label": "Numéro WhatsApp",
       "hint": "Messages seulement. Affiché sur la page contact, le paiement et la page Pro."
@@ -5947,6 +5956,10 @@
     "sms_daily_cap": {
       "label": "SMS par personne",
       "hint": "Au-delà, les avis suivants restent dans le site ; un verdict (paiement, annonce refusée, visite confirmée) part toujours. 0 : aucun SMS."
+    },
+    "admin_notice_group_hours": {
+      "label": "Regrouper les notifications des admins (heures)",
+      "hint": "Une notification qui se répète (même type, même titre) tant qu'elle n'est pas lue met à jour celle qui est là, avec un compteur, pendant cette durée. 0 : une notification par événement."
     },
     "units": {
       "days": "jours",
