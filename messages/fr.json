@@ -5962,7 +5962,8 @@
       "hour_of_day": "h",
       "sms": "SMS",
       "minutes": "minutes",
-      "meters": "m"
+      "meters": "m",
+      "sqm": "m²"
     },
     "ui": {
       "tabsLabel": "Parties des réglages",
@@ -6593,6 +6594,10 @@
     "prospect_daily_cap": {
       "label": "Premiers messages par membre et par jour",
       "hint": "Le numéro depuis lequel l'équipe écrit est un numéro privé : une plateforme qui voit une rafale de messages à des inconnus peut le bloquer. Au-delà, le membre attend le lendemain."
+    },
+    "prospect_area_min": {
+      "label": "Surface la plus petite que l'équipe peut saisir",
+      "hint": "En dessous, la surface est enregistrée vide et l'annonce n'en montre aucune : « 1 » tapé pour « je ne sais pas » affichait « 1 m² »."
     },
     "prospect_team_unlimited": {
       "label": "L'équipe publie au-delà de la limite du propriétaire",
@@ -8839,6 +8844,7 @@
       "delegation": "Délégation",
       "price": "Prix (DT)",
       "area": "Surface (m²)",
+      "areaTooSmall": "Moins de {min} m² n'est pas enregistré : surface inconnue, laissez vide.",
       "rooms": "Pièces",
       "bathrooms": "Salles de bain",
       "titleField": "Titre",

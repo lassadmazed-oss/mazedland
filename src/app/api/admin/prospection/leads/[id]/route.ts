@@ -151,7 +151,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         const { data: cat } = await admin.from("categories").select("id, parent_id, is_active").eq("slug", incoming.categorySlug).maybeSingle();
         if (!cat || !cat.is_active || cat.parent_id == null) return NextResponse.json({ error: "bad_category" }, { status: 400 });
       }
-      patch.draft = readDraft({ ...(lead.draft as Record<string, unknown>), ...incoming });
+      patch.draft = readDraft({ ...(lead.draft as Record<string, unknown>), ...incoming }, { minArea: (await getSettings()).prospect_area_min });
     }
 
     if (Object.keys(patch).length === 0) return NextResponse.json({ ok: true, unchanged: true });

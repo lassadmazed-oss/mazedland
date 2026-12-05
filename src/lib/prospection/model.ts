@@ -123,8 +123,12 @@ export function fillTemplate(template: string, vars: Record<string, string | nul
 
 // ── The draft ───────────────────────────────────────────────────────────────
 
-/** A stored draft read back safely: jsonb can hold anything, and the team edits it by hand. */
-export function readDraft(raw: unknown): ListingDraft {
+/**
+ * A stored draft read back safely: jsonb can hold anything, and the team edits it by hand.
+ * `minArea` (the console's prospect_area_min) is given where the team's typing is saved:
+ * a smaller area is « unknown », never « 1 m² » on the annonce.
+ */
+export function readDraft(raw: unknown, opts: { minArea?: number } = {}): ListingDraft {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const str = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
   const num = (v: unknown, min: number, max: number) => {
@@ -141,7 +145,7 @@ export function readDraft(raw: unknown): ListingDraft {
     governorate: str(r.governorate, 60),
     delegation: str(r.delegation, 80),
     price: num(r.price, 0, 1_000_000_000),
-    areaSqm: num(r.areaSqm, 1, 10_000_000),
+    areaSqm: num(r.areaSqm, Math.max(1, opts.minArea ?? 1), 10_000_000),
     rooms: num(r.rooms, 0, 50),
     bathrooms: num(r.bathrooms, 0, 20),
     floor: num(r.floor, 0, 100),

@@ -7,6 +7,7 @@ import { AdminButton } from "@/components/admin/AdminButton";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import { PhotoUploader, type UploadedPhoto } from "@/components/listing/PhotoUploader";
 import { Ltr } from "@/components/ui/Ltr";
+import { useSetting } from "@/components/settings/SettingsProvider";
 import { formatDate } from "@/lib/utils";
 import { annoncePhotoUrl } from "@/lib/imageUrl";
 import type { PhotoCheckResult } from "@/lib/prospection/photoCheck.server";
@@ -110,6 +111,9 @@ export function LeadWorkspace(props: {
   const [delegation, setDelegation] = useState(draft.delegation ?? "");
   const [price, setPrice] = useState(draft.price != null ? String(draft.price) : "");
   const [area, setArea] = useState(draft.areaSqm != null ? String(draft.areaSqm) : "");
+  // « 1 » typed for « I don't know » put « 1 m² » on annonces: under the console's floor nothing is saved.
+  const minArea = useSetting("prospect_area_min");
+  const areaTooSmall = area.trim() !== "" && Number.isFinite(Number(area)) && Number(area) < minArea;
   const [rooms, setRooms] = useState(draft.rooms != null ? String(draft.rooms) : "");
   const [bathrooms, setBathrooms] = useState(draft.bathrooms != null ? String(draft.bathrooms) : "");
   const [title, setTitle] = useState(draft.title ?? "");
@@ -182,7 +186,7 @@ export function LeadWorkspace(props: {
     const n = (v: string) => (v.trim() === "" || !Number.isFinite(Number(v)) ? null : Number(v));
     return {
       deal, categorySlug: category || null, governorate: governorate || null, delegation: delegation.trim() || null,
-      price: n(price), areaSqm: n(area), rooms: n(rooms), bathrooms: n(bathrooms),
+      price: n(price), areaSqm: areaTooSmall ? null : n(area), rooms: n(rooms), bathrooms: n(bathrooms),
       title: title.trim() || null, description: description.trim() || null,
     };
   };
@@ -531,7 +535,13 @@ export function LeadWorkspace(props: {
                 <input value={price} onChange={(e) => setPrice(e.target.value)} inputMode="decimal" dir="ltr" disabled={locked} className={field} />
               </label>
               <label className={label}>{t("work.area")}
-                <input value={area} onChange={(e) => setArea(e.target.value)} inputMode="decimal" dir="ltr" disabled={locked} className={field} />
+                <input value={area} onChange={(e) => setArea(e.target.value)} inputMode="decimal" dir="ltr" disabled={locked} className={field} aria-invalid={areaTooSmall || undefined} />
+                {areaTooSmall ? (
+                  <span className="mt-1 flex items-start gap-1 text-[12px] font-normal text-[var(--tone-bad)]">
+                    <CircleAlert className="mt-0.5 size-3.5 shrink-0" />
+                    {t("work.areaTooSmall", { min: minArea })}
+                  </span>
+                ) : null}
               </label>
             </div>
             <label className={`${label} mt-3`}>{t("work.titleField")}
