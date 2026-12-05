@@ -332,7 +332,8 @@ async function run(admin: Admin, job: JobRow, deps: EngineDeps): Promise<Outcome
     return "manual";
   }
   const { g, externalId } = client;
-  const marker = referenceCode(req.ref as string);
+  // The request's code, which the post's link or short link carries (carriesRequest).
+  const marker = req.ref as string;
 
   // Follow-ups work on the post the publish job made.
   if (job.action !== "publish") {
