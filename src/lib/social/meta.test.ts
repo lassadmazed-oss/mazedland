@@ -39,6 +39,13 @@ describe("classifyGraphError", () => {
     expect(kind(400, 4)).toBe("rate_limit");
     expect(kind(400, 32)).toBe("rate_limit");
     expect(kind(400, 9, 2207042)).toBe("rate_limit");
+    // Instagram's action block, « User is performing too many actions »: 2 337 posts dropped as
+    // « permanent » from 2026-11-16 to 12-05.
+    expect(kind(400, 9, 2207069)).toBe("rate_limit");
+    expect(kind(400, 9)).toBe("rate_limit");
+  });
+  it("tries again when Instagram's container is not ready to publish yet", () => {
+    expect(kind(400, 9007, 2207027)).toBe("transient");
   });
   it("retries what is Meta's own trouble", () => {
     expect(kind(500, 1)).toBe("transient");

@@ -53,6 +53,8 @@ export type SocialSettings = {
   /** Posting hours, Tunis time: from hoursStart (included) to hoursEnd (excluded). */
   hoursStart: number;
   hoursEnd: number;
+  /** How long an account waits after Meta said « too many » (doubled if blocked again within a day). */
+  pauseMinutes: number;
   tiktok: TiktokSettings;
 };
 
@@ -66,6 +68,7 @@ export async function socialSettings(admin: Admin): Promise<SocialSettings> {
     minGapMinutes: s.social_min_gap_minutes,
     hoursStart: s.social_hours_start,
     hoursEnd: s.social_hours_end,
+    pauseMinutes: s.social_pause_minutes,
     mazedPage: s.social_mazed_page.trim().replace(/^@/, ""),
     tiktok: {
       draft: s.social_tiktok_draft,

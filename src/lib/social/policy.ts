@@ -4,7 +4,8 @@
  * in, the job's next state out.
  *
  *   transient / network   retry with growing waits: 1, 5, 15, 60 min…
- *   rate_limit            wait an hour; past the attempts, a person decides
+ *   rate_limit            the whole account waits (pause_social_account, 0234): 3 h,
+ *                         twice as long if blocked again within a day; no attempt spent
  *   auth                  stop, mark the account expired, ask to reconnect
  *   media                 stop: a person changes the photos or posts by hand
  *   expired_container     make a new Instagram container now
@@ -29,6 +30,12 @@ export type NextStep = {
   clearContainer?: boolean;
   /** Look for the post online before anything else. */
   adopt?: boolean;
+  /**
+   * Meta said too many: the account waits, not only this job, and the attempt is
+   * not spent (a block is no fault of the post). runAfter is the wait used when
+   * the pause cannot be stored.
+   */
+  pauseAccount?: boolean;
   notifyAdmins: boolean;
 };
 
@@ -46,9 +53,9 @@ export function afterError(
     case "media":
       return { status: "manual_action_required", manualReason: "media_rejected", notifyAdmins: true };
     case "rate_limit":
-      return exhausted
-        ? { status: "manual_action_required", manualReason: "limit_reached", notifyAdmins: true }
-        : { status: "scheduled", runAfter: later(60), notifyAdmins: false };
+      // Until 2026-12-05 a block cost the job an attempt (a person after five) while the
+      // other jobs kept trying, which kept the block going: 2 337 Instagram posts dropped.
+      return { status: "scheduled", runAfter: later(60), pauseAccount: true, notifyAdmins: false };
     case "expired_container":
       return exhausted
         ? { status: "failed", notifyAdmins: true }

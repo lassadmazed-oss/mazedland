@@ -309,6 +309,9 @@ export const SETTINGS = {
   social_min_gap_minutes: { group: "social", type: "int", default: 20, min: 0, max: 240, unit: "minutes", choices: [0, 10, 15, 20, 30, 60] },
   social_hours_start: { group: "social", type: "int", default: 8, min: 0, max: 23, unit: "hour_of_day", choices: [0, 6, 7, 8, 9, 10] },
   social_hours_end: { group: "social", type: "int", default: 23, min: 1, max: 24, unit: "hour_of_day", choices: [20, 21, 22, 23, 24] },
+  // When Meta says « too many » (Instagram's action block, 2026-11-16 → 12-05), the whole
+  // account waits this long; blocked again within a day, twice as long, 24 h at most (0234).
+  social_pause_minutes: { group: "social", type: "int", default: 180, min: 15, max: 720, unit: "minutes", choices: [60, 120, 180, 360, 720] },
   // Which connected Facebook page is « Mazed » (channel facebook_mazed, 0214): its id
   // (Business Suite's asset_id) or its username. Every other page is Mazed Immo's.
   social_mazed_page: { group: "social", type: "text", default: "1390476427730991", max: 60, ltr: true },
