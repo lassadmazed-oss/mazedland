@@ -13,7 +13,8 @@
  * e-mail taken out), a step, a button. The batch carries no identifier: the
  * server counts a visitor by a key that changes every day, unless the
  * visitor accepted analytics, in which case a random id this browser made
- * (`mazed-cid`) lets a return visit count as the same visitor.
+ * (`mazed-cid`) lets a return visit count as the same visitor. The first
+ * page of a visit also says where the visitor came from (./source.ts).
  *
  * The pure parts (the names, the cleaning, the batch's shape, the decision to
  * send) are tested; the transport is a thin layer over sendBeacon.
@@ -166,20 +167,35 @@ export function gaParams(p: QueuedEvent["p"]): EventParams {
 export type FirstPartyConfig = {
   /** analytics_events_enabled */
   enabled: boolean;
-  /** analytics_events_consent: wait for the visitor's yes (when asked). */
+  /** analytics_events_consent: wait for the visitor's yes (when asked). Off: the cookie-free count. */
   waitForConsent: boolean;
   /** analytics_ask_consent */
   askConsent: boolean;
+  /** analytics_count_refusals: the cookie-free count goes on after « Refuser » (which stops Google and the browser's id). */
+  countRefusals?: boolean;
+  /** This browser is one of the team's (analytics_exclude_team and the mz_team mark): nothing is counted. */
+  team?: boolean;
   /** The visitor's answer, null before any, "unknown" before hydration. */
   consent: "granted" | "denied" | null | "unknown";
 };
 
-/** Whether the site's own count may receive events now: true, false, or null while nobody knows yet. */
+/**
+ * Whether the site's own count may receive events now: true, false, or null
+ * while nobody knows yet.
+ *
+ * Two ways (analytics_events_consent). Waiting: nothing leaves before
+ * « Accepter », and never after « Refuser ». Not waiting — the cookie-free
+ * count, since 2026-12-05: every visitor is counted with the day's key (no
+ * cookie, nothing kept in the browser), the one who said yes with the
+ * browser's id as well; « Refuser » turns Google off and drops that id, and
+ * stops the count too only when analytics_count_refusals is off.
+ */
 export function firstPartyAllowed(c: FirstPartyConfig): boolean | null {
-  if (!c.enabled) return false;
+  if (!c.enabled || c.team) return false;
   if (c.consent === "unknown") return null;
+  if (!c.waitForConsent) return c.consent === "denied" ? c.countRefusals === true : true;
   if (c.consent === "denied") return false;
-  if (c.waitForConsent && c.askConsent && c.consent !== "granted") return c.consent === null ? null : false;
+  if (c.askConsent && c.consent !== "granted") return c.consent === null ? null : false;
   return true;
 }
 

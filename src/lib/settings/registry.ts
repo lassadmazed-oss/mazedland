@@ -497,11 +497,23 @@ export const SETTINGS = {
   //    and consent-gated figures. No name, number, e-mail or address.
   analytics_events_enabled: { group: "analytics", type: "bool", default: true, client: true },
   // On: the site's own count waits for the visitor's yes too (when asked):
-  // nothing leaves the browser before « Accepter ». Off: it counts everyone,
-  // pseudonymously, with a key that changes every day and no cookie.
-  analytics_events_consent: { group: "analytics", type: "bool", default: true, client: true },
-  // How long an event is kept before the nightly job deletes it.
-  analytics_events_days: { group: "analytics", type: "int", default: 365, min: 30, max: 730, unit: "days", choices: [90, 180, 365, 730] },
+  // nothing leaves the browser before « Accepter ». Off (since 2026-12-05,
+  // when « On » was found to see about one visitor in six): it counts
+  // everyone, pseudonymously, with a key that changes every day and no cookie.
+  analytics_events_consent: { group: "analytics", type: "bool", default: false, client: true },
+  // The cookie-free count (the switch above off) goes on after « Refuser »,
+  // which turns Google off and drops the browser's id. Off: a no stops it too.
+  analytics_count_refusals: { group: "analytics", type: "bool", default: true, client: true },
+  // The team's devices (marked when an admin opens the console in them) and
+  // signed-in admins are not counted, by Google nor by the site.
+  analytics_exclude_team: { group: "analytics", type: "bool", default: true, client: true },
+  // The first page of a visit keeps where it came from: the referrer's host,
+  // the link's utm_* words, Facebook / Instagram's own browser (« Sources »).
+  analytics_capture_sources: { group: "analytics", type: "bool", default: true, client: true },
+  // How long an event is kept before the nightly job deletes it. 180 since 2026-12-05 (the owner's
+  // choice): counting every visitor makes about ten times the rows. The SQL job's own fallback is
+  // still 365, so the live app_settings row says 180.
+  analytics_events_days: { group: "analytics", type: "int", default: 180, min: 30, max: 730, unit: "days", choices: [90, 180, 365, 730] },
   // What one browser may send in an hour: a reader opens a few dozen annonces in an evening.
   analytics_events_per_hour: { group: "analytics", type: "int", default: 600, min: 100, max: 5000, unit: "per_hour", choices: [200, 600, 1200, 3000] },
   // The GA4 property the console reads reports from (Administration → Paramètres

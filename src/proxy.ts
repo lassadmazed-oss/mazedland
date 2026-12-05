@@ -12,6 +12,7 @@ import { crawlerBudget, crawlerOverBudget } from "./lib/crawlerBudget.server";
 import { pageViewRate } from "./lib/pageViewSample";
 import { publicPathOfTwin, queryViewPath } from "./lib/queryViews";
 import { aliasRedirect } from "./lib/hostRedirect";
+import { TEAM_COOKIE, teamCookieOptions } from "./lib/analytics/team";
 
 const intlMiddleware = createIntlMiddleware(routing);
 
@@ -294,6 +295,12 @@ export async function proxy(req: NextRequest) {
     // A refreshed token set above must reach the browser with the redirect.
     for (const c of res.cookies.getAll()) out.cookies.set(c);
     return out;
+  }
+  // An admin in the console: this browser is the team's, left out of the
+  // statistics from now on, signed in or not (src/lib/analytics/team.ts).
+  // Set when missing (the first console page, or the first after it expired).
+  if (adminMatch && isAdmin && req.cookies.get(TEAM_COOKIE)?.value !== "1") {
+    res.cookies.set(TEAM_COOKIE, "1", teamCookieOptions(req.nextUrl.protocol === "https:"));
   }
 
   // The KYC entry-page gate that stood here is gone with KYC. next.config

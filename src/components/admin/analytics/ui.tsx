@@ -24,7 +24,8 @@ export function Section({ title, hint, action, children, className = "" }: { tit
 }
 
 export function Grid({ children, cols = 2 }: { children: React.ReactNode; cols?: 2 | 3 }) {
-  return <div className={`grid gap-4 ${cols === 3 ? "lg:grid-cols-3" : "lg:grid-cols-2"}`}>{children}</div>;
+  // grid-cols-1 (minmax(0, 1fr)): a wide table scrolls in its own frame instead of widening the column past a phone's screen.
+  return <div className={`grid grid-cols-1 gap-4 ${cols === 3 ? "lg:grid-cols-3" : "lg:grid-cols-2"}`}>{children}</div>;
 }
 
 export function Card({ children, className = "" }: { children: React.ReactNode; className?: string }) {

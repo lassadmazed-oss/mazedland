@@ -16,7 +16,7 @@ import {
   trackEvent,
   trackImpressions,
 } from "./events";
-import { cleanServerParams, dailyVisitorKey, deviceOf, localeOf, readBatch, rowsFromBatch } from "./server-events";
+import { cleanServerParams, dailyVisitorKey, deviceOf, isTeamRequest, localeOf, readBatch, rowsFromBatch, withLanding } from "./server-events";
 
 describe("the names", () => {
   it("are all of the shape the table accepts, each once", () => {
@@ -82,6 +82,17 @@ describe("whether the site's own count may receive events", () => {
     expect(firstPartyAllowed({ ...base, waitForConsent: true, consent: null })).toBeNull();
     expect(firstPartyAllowed({ ...base, waitForConsent: true, consent: "granted" })).toBe(true);
     expect(firstPartyAllowed({ ...base, waitForConsent: true, askConsent: false, consent: null })).toBe(true);
+  });
+  it("the cookie-free count goes on after a no only when the admin wants refusals counted", () => {
+    expect(firstPartyAllowed({ ...base, consent: "denied", countRefusals: true })).toBe(true);
+    expect(firstPartyAllowed({ ...base, consent: "denied", countRefusals: false })).toBe(false);
+    // Waiting for the yes, a no is a no whatever the setting.
+    expect(firstPartyAllowed({ ...base, waitForConsent: true, consent: "denied", countRefusals: true })).toBe(false);
+  });
+  it("never from a team device, even with a yes", () => {
+    expect(firstPartyAllowed({ ...base, team: true, consent: "granted" })).toBe(false);
+    expect(firstPartyAllowed({ ...base, team: true, consent: null, countRefusals: true })).toBe(false);
+    expect(firstPartyAllowed({ ...base, team: false, consent: null })).toBe(true);
   });
 });
 
@@ -239,5 +250,46 @@ describe("the server side", () => {
     });
     expect(rows[1].listing_id).toBe("2eeeed01-2ea2-411b-9279-6a8b36826475");
     expect(rows[1].locale).toBe("fr");
+  });
+
+  it("keeps where a visit came from on its first page view only, classified on the server", () => {
+    const fbApp = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/130 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/480.0.0.0;]";
+    const rows = rowsFromBatch(
+      [
+        { n: "page_view", p: { land: true, src: "google", paid: true, utm_campaign: "Soldes Décembre!" }, t: 0, path: "/fr" },
+        { n: "page_view", p: { src: "google" }, t: 0, path: "/fr/annonces" },
+        { n: "search", p: { land: true, ref: "google.com", q: "villa" }, t: 0, path: "/fr/annonces" },
+      ],
+      { userId: null, visitorKey: "a:k", device: "phone", now: Date.now(), ua: fbApp, sources: true },
+    );
+    // What the browser claimed (src, paid) is replaced by what the server finds: Facebook's own browser.
+    expect(rows[0].params).toEqual({ land: true, src: "facebook", utm_campaign: "soldes_décembre" });
+    // Without « land », no landing field survives — on a page view or anything else.
+    expect(rows[1].params).toEqual({});
+    expect(rows[2].params).toEqual({ q: "villa" });
+    // Sources switched off: nothing kept.
+    const off = rowsFromBatch([{ n: "page_view", p: { land: true, ref: "google.com" }, t: 0, path: "/fr" }], {
+      userId: null, visitorKey: "a:k", device: "phone", now: Date.now(), ua: null, sources: false,
+    });
+    expect(off[0].params).toEqual({});
+  });
+
+  it("lets a landing's fields through only when they are what they claim", () => {
+    expect(withLanding("page_view", { land: true, ref: "<script>", clk: "zz", utm_source: "  FaceBook  " }, null, true)).toEqual({
+      land: true,
+      src: "facebook",
+      utm_source: "facebook",
+    });
+    expect(withLanding("page_view", { land: "yes", ref: "google.com" }, null, true)).toEqual({});
+  });
+
+  it("knows the team by the device's mark or a signed-in admin, and is unsure without throwing", async () => {
+    const roleOf = vi.fn(async (id: string) => (id === "admin-id" ? "admin" : "user"));
+    expect(await isTeamRequest("a=1; mz_team=1", null, roleOf)).toBe(true);
+    expect(roleOf).not.toHaveBeenCalled();
+    expect(await isTeamRequest("mz_team=0", null, roleOf)).toBe(false);
+    expect(await isTeamRequest(null, "admin-id", roleOf)).toBe(true);
+    expect(await isTeamRequest(null, "user-id", roleOf)).toBe(false);
+    expect(await isTeamRequest(null, "x", async () => { throw new Error("down"); })).toBe(false);
   });
 });

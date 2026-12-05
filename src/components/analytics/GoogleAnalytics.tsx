@@ -15,25 +15,43 @@ import {
   subscribeConsent,
   type Consent,
 } from "@/lib/analytics/ga";
+import { hasTeamMark } from "@/lib/analytics/team";
 
 /** Before hydration nobody's answer is known: neither the bar nor Google shows. */
 export const UNKNOWN = "unknown";
+
+const noSubscribe = () => () => {};
+const readTeamMark = () => hasTeamMark(document.cookie);
+const noTeamMark = () => false;
+
+/**
+ * Whether this browser is one of the team's and the team is left out
+ * (analytics_exclude_team, src/lib/analytics/team.ts): then neither Google
+ * nor the site's own count hears from it, and no bar asks it anything.
+ */
+export function useTeamDevice(): boolean {
+  const exclude = useSetting("analytics_exclude_team");
+  const marked = useSyncExternalStore(noSubscribe, readTeamMark, noTeamMark);
+  return exclude && marked;
+}
 
 /** Analytics as an admin set it (Réglages → Statistiques), and this visitor's answer. */
 export function useAnalytics() {
   const enabled = useSetting("analytics_ga_enabled");
   const id = gaIdOrNull(useSetting("analytics_ga_id"));
   const askConsent = useSetting("analytics_ask_consent");
+  const team = useTeamDevice();
   const consent = useSyncExternalStore<Consent | null | typeof UNKNOWN>(subscribeConsent, currentConsent, () => UNKNOWN);
   const known = consent !== UNKNOWN;
   return {
     /** Switched on with a valid ID: there is something to accept or refuse. */
-    active: enabled && !!id,
+    active: enabled && !!id && !team,
     id,
     askConsent,
     consent,
-    allowed: known && gaAllowed({ enabled, id, askConsent, consent }),
+    allowed: known && !team && gaAllowed({ enabled, id, askConsent, consent }),
     known,
+    team,
   };
 }
 
