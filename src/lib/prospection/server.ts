@@ -426,6 +426,7 @@ export async function publishLead(
     .from("listing_photos")
     .select("id", { count: "exact", head: true })
     .eq("listing_id", lead.listing_id);
+  const site = await getSettings();
   const blockers = publishBlockers({
     status: lead.status,
     hasListing: true,
@@ -433,6 +434,7 @@ export async function publishLead(
     minPhotos: settings.minPhotos,
     photosChecked: input.photosChecked,
     draft,
+    onRequestAllowed: draft.deal === "rent" ? site.price_on_request_rent : site.price_on_request_sale,
   });
   if (blockers.length > 0) return { ok: false, error: "blocked", blockers };
   if ((await missingPhotos(admin, lead.listing_id)).length > 0) return { ok: false, error: "photo_missing" };

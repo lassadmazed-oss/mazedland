@@ -113,6 +113,22 @@ describe("readDraft", () => {
     expect(readDraft({ areaSqm: 6 }).areaSqm).toBe(6);
     expect(readDraft({ areaSqm: 0 }, { minArea: 0 }).areaSqm).toBeNull();
   });
+
+  it("keeps « السوم عند الطلب » chosen on purpose, and then no amount", () => {
+    expect(readDraft({ price: 250000 })).toMatchObject({ price: 250000, priceOnRequest: false });
+    expect(readDraft({ priceOnRequest: true })).toMatchObject({ price: null, priceOnRequest: true });
+    // The choice wins over a number left in the box.
+    expect(readDraft({ priceOnRequest: true, price: 250000 })).toMatchObject({ price: null, priceOnRequest: true });
+    expect(readDraft({ priceOnRequest: "yes" }).priceOnRequest).toBe(false);
+  });
+
+  it("saves a price under the console's floor as « sur demande », never « 1 DT »", () => {
+    expect(readDraft({ price: 1 }, { minPrice: 50 })).toMatchObject({ price: null, priceOnRequest: true });
+    expect(readDraft({ price: "0" }, { minPrice: 50 })).toMatchObject({ price: null, priceOnRequest: true });
+    expect(readDraft({ price: 50 }, { minPrice: 50 })).toMatchObject({ price: 50, priceOnRequest: false });
+    // Read back without a floor (display, sync), a stored value is kept as it is.
+    expect(readDraft({ price: 1 })).toMatchObject({ price: 1, priceOnRequest: false });
+  });
 });
 
 describe("draftToListingBody", () => {
@@ -131,6 +147,13 @@ describe("draftToListingBody", () => {
     expect(fields.attributes).toEqual({ area_sqm: 180, rooms: 3, titled: true });
     expect(fields.contact_phone).toBe("+21658415521");
     expect(fields.seller_attestation_version).toBe(TEAM_ATTESTATION);
+  });
+
+  it("puts « sur demande » on the annonce when the team chose it", () => {
+    const asked = readDraft({ ...draft, priceOnRequest: true });
+    const fields = listingFields(draftToListingBody(asked, { categoryId: "cat-1", contactName: null, contactPhone: "+21658415521" }));
+    expect(fields.price).toBeNull();
+    expect(fields.price_on_request).toBe(true);
   });
 
   it("leaves a price the post did not give as « sur demande », never a guess", () => {
@@ -210,6 +233,13 @@ describe("publishBlockers", () => {
     expect(publishBlockers({ ...base, status: "contacted" })).toContain("wrong_step");
     expect(publishBlockers({ ...base, hasListing: false })).toContain("no_listing");
     expect(publishBlockers({ ...base, draft: readDraft({}) })).toContain("no_price");
+  });
+
+  it("publishes « السوم عند الطلب » when the site offers it for the deal", () => {
+    const asked = readDraft({ priceOnRequest: true });
+    expect(publishBlockers({ ...base, draft: asked })).toEqual([]);
+    expect(publishBlockers({ ...base, draft: asked, onRequestAllowed: true })).toEqual([]);
+    expect(publishBlockers({ ...base, draft: asked, onRequestAllowed: false })).toEqual(["no_price"]);
   });
 });
 
