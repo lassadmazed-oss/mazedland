@@ -3,6 +3,7 @@ import type { User } from "@supabase/supabase-js";
 import { getServerSupabase } from "@/lib/supabase/server";
 import { isSameOrigin } from "@/lib/sameOrigin";
 import { canOpen, scopesFromRow, type AdminScopes, type ConsoleSection } from "./sections";
+import { adminMfa } from "./mfa.server";
 
 export type AdminContext = {
   user: User;
@@ -58,6 +59,11 @@ export async function requireAdmin(
   const scopes = scopesFromRow(profile.admin_scopes);
   if (!canOpen(scopes, section)) {
     return NextResponse.json({ error: "forbidden_section", section }, { status: 403 });
+  }
+  // The second step (src/lib/admin/mfa.ts): a password alone does not open the console's API.
+  const mfa = await adminMfa(supabase, user);
+  if (mfa !== "ok") {
+    return NextResponse.json({ error: "mfa_required", step: mfa }, { status: 403 });
   }
 
   return { user, supabase, scopes };

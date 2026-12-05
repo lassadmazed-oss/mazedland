@@ -458,6 +458,9 @@ export const SETTINGS = {
   privacy_page_views_days: { group: "privacy", type: "int", default: 90, min: 0, max: 730, unit: "days", choices: [30, 60, 90, 180, 365, 0] },
   privacy_activity_days: { group: "privacy", type: "int", default: 365, min: 0, max: 730, unit: "days", choices: [90, 180, 365, 730, 0] },
   privacy_notifications_days: { group: "privacy", type: "int", default: 30, min: 0, max: 365, unit: "days", choices: [7, 14, 30, 60, 90, 180, 0] },
+  // The console's second step for every admin (src/lib/admin/mfa.ts, 2026-12-05). Off: only the
+  // admins who set up the authenticator app type its code. On: the others set it up at their next visit.
+  admin_mfa_required: { group: "privacy", type: "bool", default: false, href: "/admin/equipe" },
   privacy_traces_days: { group: "privacy", type: "int", default: 365, min: 0, max: 730, unit: "days", choices: [90, 180, 365, 730, 0] },
   // The scheduled jobs' run log (0188): technical, no personal data, and it
   // grew to half the database. Always pruned — no 0 here.

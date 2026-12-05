@@ -78,10 +78,12 @@ export default async function AdminLayout({
   // Narrowed to "fr" | "ar" rather than cast to "fr", so the redirect's type
   // says what it does: an Arabic visitor bounced to login stays on /ar.
   const locale = asAppLocale((await params).locale);
-  const { user, isAdmin, scopes } = await getAdminSession();
+  const { user, isAdmin, scopes, mfa } = await getAdminSession();
 
   if (!user) redirect({ href: "/login", locale });
   if (!isAdmin) redirect({ href: "/", locale });
+  // The authenticator-app code, or setting it up when the console requires it (src/lib/admin/mfa.ts).
+  if (mfa !== "ok") redirect({ href: "/mfa", locale });
 
   const [annonces, paiements, socialAsks, socialTasks, shopAsks] = await countsPromise;
   const counts: AdminCounts = {

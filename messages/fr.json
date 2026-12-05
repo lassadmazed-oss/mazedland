@@ -1,4 +1,40 @@
 {
+  "mfa": {
+    "metaTitle": "Second code",
+    "title": {
+      "enroll": "Protéger le compte par un second code",
+      "challenge": "Code de l'application",
+      "done": "Second code activé"
+    },
+    "intro": {
+      "enroll": "Pour entrer dans la console, un code qui change toutes les 30 secondes sur votre téléphone s'ajoute au mot de passe. Même avec votre mot de passe, personne n'entre sans votre téléphone.",
+      "challenge": "Ouvrez l'application sur votre téléphone et tapez le code à 6 chiffres de Mazed Immo.",
+      "done": "Votre compte est protégé : chaque entrée dans la console demande le code de votre téléphone."
+    },
+    "steps": {
+      "app": "Installez Google Authenticator ou Microsoft Authenticator sur votre téléphone (gratuit).",
+      "scan": "Dans l'application, touchez « + » et scannez ce code :",
+      "orType": "ou tapez cette clé :",
+      "code": "Tapez le code à 6 chiffres affiché par l'application."
+    },
+    "qrAlt": "Code QR pour ajouter Mazed Immo à l'application",
+    "codeLabel": "Code (6 chiffres)",
+    "confirmSetup": "Activer",
+    "verify": "Entrer",
+    "toConsole": "Aller à la console",
+    "doneLine": "L'application est liée à votre compte.",
+    "remove": "Retirer le second code",
+    "removeConfirm": "Retirer le second code ? La console s'ouvrira avec le seul mot de passe.",
+    "requiredNote": "La console demande le second code à toute l'équipe.",
+    "optionalNote": "Facultatif pour l'instant, mais conseillé : il protège la console si le mot de passe est volé.",
+    "lostPhone": "Téléphone perdu ? Demandez à un administrateur de réinitialiser votre second code depuis « Équipe ».",
+    "signOut": "Se déconnecter",
+    "errors": {
+      "sixDigits": "Le code a 6 chiffres.",
+      "wrongCode": "Code faux ou expiré. Tapez le nouveau code de l'application.",
+      "failed": "Impossible pour l'instant. Réessayez dans un moment."
+    }
+  },
   "footer": {
     "explore": "Explorer",
     "buy": "Acheter",
@@ -3171,6 +3207,7 @@
       "site": "Site",
       "siteHint": "Accueil, popups, documents, diffusions, réglages, journal",
       "exit": "Quitter l'admin",
+      "security": "Second code",
       "openMenu": "Ouvrir le menu",
       "closeMenu": "Fermer le menu",
       "label": "Navigation admin",
@@ -3777,6 +3814,7 @@
     "admin_team_add": "Membre ajouté à l'équipe",
     "admin_team_update": "Accès d'un membre modifié",
     "admin_team_remove": "Membre retiré de l'équipe",
+    "admin_team_mfa_reset": "Second code d'un membre réinitialisé",
     "project_create": "Projet créé",
     "project_update": "Projet modifié",
     "project_published": "Projet mis en ligne",
@@ -6104,6 +6142,10 @@
       "label": "Notifications lues",
       "hint": "Une notification lue est effacée après ce délai. Les non lues restent."
     },
+    "admin_mfa_required": {
+      "label": "Second code obligatoire pour la console",
+      "hint": "Activé : chaque membre de l'équipe lie une application de codes (Google Authenticator) à sa prochaine visite, puis chaque entrée dans la console demande le code. Désactivé : seuls ceux qui l'ont activé le tapent."
+    },
     "privacy_traces_days": {
       "label": "Vues d'annonces et numéros affichés",
       "hint": "Qui a vu quelle annonce, qui a affiché quel numéro : effacé après ce délai. Les compteurs des annonces ne bougent pas."
@@ -6906,6 +6948,14 @@
     }
   },
   "adminTeam": {
+    "mfa": {
+      "on": "Second code activé",
+      "off": "Sans second code",
+      "reset": "Réinitialiser le second code",
+      "resetTitle": "Réinitialiser le second code de {name} ?",
+      "resetBody": "L'application liée à son compte est retirée. À sa prochaine visite, il en lie une nouvelle (si le code est obligatoire) ou entre avec le mot de passe seul.",
+      "resetDone": "Second code réinitialisé."
+    },
     "eyebrow": "Console",
     "title": "Équipe",
     "description": "Qui a accès à la console, et à quelles sections. Un modérateur ne voit pas les paiements, la finance ne voit pas la modération. Le journal garde chaque changement sensible, avant et après.",
@@ -6993,6 +7043,7 @@
         "team_add": "Membre ajouté",
         "team_update": "Accès modifié",
         "team_remove": "Membre retiré",
+        "team_mfa_reset": "Second code réinitialisé",
         "user_set_role": "Rôle changé",
         "user_ban": "Compte banni",
         "user_unban": "Compte rétabli",

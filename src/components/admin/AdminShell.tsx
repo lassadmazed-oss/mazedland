@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Link, usePathname } from "@/i18n/navigation";
-import { ExternalLink, Menu, X } from "lucide-react";
+import { ExternalLink, Menu, ShieldCheck, X } from "lucide-react";
 import { NavIcon } from "./kit/LinkPending";
 import { InstallAppButton } from "./InstallAppButton";
 import { LocaleSwitcher } from "@/components/layout/LocaleSwitcher";
@@ -124,6 +124,21 @@ function ExitLink({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
+/** The second step (src/lib/admin/mfa.ts): set up the authenticator app, or take it off. */
+function SecurityLink({ onNavigate }: { onNavigate?: () => void }) {
+  const t = useTranslations("admin.nav");
+  return (
+    <Link
+      href="/mfa"
+      onClick={onNavigate}
+      className="flex items-center gap-2.5 px-4 py-[7px] text-[12.5px] font-medium text-subtle transition hover:text-foreground"
+    >
+      <ShieldCheck className="size-4 shrink-0" strokeWidth={2} />
+      {t("security")}
+    </Link>
+  );
+}
+
 /** Sticky rail — desktop only. */
 export function AdminRail({ counts }: { counts: AdminCounts }) {
   return (
@@ -138,6 +153,7 @@ export function AdminRail({ counts }: { counts: AdminCounts }) {
       <footer className="border-t border-border py-2">
         <InstallAppButton />
         <LocaleSwitcher variant="row" />
+        <SecurityLink />
         <ExitLink />
       </footer>
     </aside>
@@ -215,6 +231,7 @@ export function AdminMobileBar({ counts }: { counts: AdminCounts }) {
             <NavList counts={counts} onNavigate={() => setOpen(false)} />
             <footer className="border-t border-border py-2">
               <LocaleSwitcher variant="row" />
+              <SecurityLink onNavigate={() => setOpen(false)} />
               <ExitLink onNavigate={() => setOpen(false)} />
             </footer>
           </div>
