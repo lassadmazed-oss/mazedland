@@ -742,6 +742,9 @@ function NotificationRow({
   const { Icon, tone } = iconForKind(item.kind);
   const isUrgent = unread && URGENT_KINDS.has(item.kind);
   const href = resolveNotificationLink(item.kind, item.link, item.payload);
+  // A wording that says the number itself (« 7 nouvelles annonces… ») needs no « ×7 » beside it.
+  const vars = item.payload?.vars as { count?: unknown } | undefined;
+  const repeats = vars?.count != null ? 1 : Number(item.payload?.repeats) || 1;
 
   const body = (
     <>
@@ -767,6 +770,16 @@ function NotificationRow({
           >
             {text.title}
           </span>
+          {/* The same notice again while unread updates this one (0235): how many times. */}
+          {repeats > 1 && (
+            <span
+              dir="ltr"
+              title={t("repeats", { n: repeats })}
+              className="mt-0.5 shrink-0 rounded-full bg-surface-2 px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-foreground"
+            >
+              ×{repeats}
+            </span>
+          )}
           {isUrgent && (
             <span className="mt-0.5 shrink-0 rounded-full bg-red-600 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-white leading-none">
               {t("urgent")}

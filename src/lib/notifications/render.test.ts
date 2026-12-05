@@ -30,6 +30,26 @@ describe("renderNotification", () => {
     expect(out.body).toContain("09");
   });
 
+  // 0235: past the day's alerts, a demande's notice is updated with a count.
+  it("says how many annonces a demande got today", () => {
+    const n = {
+      kind: "request_match",
+      title: "Nouvelles annonces pour votre demande",
+      body: "stored",
+      payload: { request_id: "r", repeats: 7, vars: { variant: "many", count: 7, title: "Villa S+4 · Sfax" } },
+    };
+    expect(renderNotification(n, tr("fr"), "fr")).toEqual({
+      title: "7 nouvelles annonces pour votre demande aujourd'hui",
+      body: "La dernière : « Villa S+4 · Sfax ». Retrouvez-les toutes dans vos demandes.",
+    });
+    const ar7 = renderNotification(n, tr("ar"), "ar");
+    expect(ar7.title).toBe("7 إعلانات جداد يناسبو طلبك اليوم");
+    expect(ar7.body).toContain("«Villa S+4 · Sfax»");
+    // The single alert keeps its own wording.
+    const one = { ...n, payload: { request_id: "r", vars: { title: "Villa" } } };
+    expect(renderNotification(one, tr("fr"), "fr").title).toBe("Un bien correspond à votre demande");
+  });
+
   it("formats amounts and names the payment kind", () => {
     const n = {
       kind: "admin_receipt_pending",

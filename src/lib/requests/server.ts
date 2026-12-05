@@ -52,7 +52,8 @@ export function toMatchable(r: Omit<RequestRow, "id" | "user_id">): MatchableReq
  */
 export async function notifyMatchingRequests(admin: Admin, listingId: string): Promise<number> {
   try {
-    if (!(await loadSettings(admin)).feature_requests) return 0;
+    const settings = await loadSettings(admin);
+    if (!settings.feature_requests) return 0;
     const { data: l } = await admin
       .from("listings")
       .select(
@@ -99,21 +100,25 @@ export async function notifyMatchingRequests(admin: Admin, listingId: string): P
       )
       .select("request_id");
     const fresh = new Set(((inserted ?? []) as { request_id: string }[]).map((x) => x.request_id));
-    const users = [...new Set(hits.filter((h) => fresh.has(h.r.id)).map((h) => h.r.user_id))];
+    // One notice per person for this annonce, under the first of their demandes it answers.
+    const byUser = new Map<string, string>();
+    for (const h of hits) if (fresh.has(h.r.id) && !byUser.has(h.r.user_id)) byUser.set(h.r.user_id, h.r.id);
 
-    for (const userId of users) {
+    // The first `requests_match_alerts_per_day` annonces of the day each get a notice;
+    // the next ones update the day's last one with a count (0235): one person got 125 in a day.
+    const perDay = settings.requests_match_alerts_per_day;
+    for (const [userId, requestId] of byUser) {
       await admin
-        .rpc("enqueue_notification", {
+        .rpc("notify_request_match", {
           p_user_id: userId,
-          p_kind: "request_match",
-          p_title: "Un bien correspond à votre demande",
-          p_body: `« ${listing.title} » vient d'être publié et correspond à votre demande.`,
-          p_link: `/annonces/${listing.id}`,
-          p_payload: { vars: { title: listing.title } },
+          p_request_id: requestId,
+          p_listing_id: listing.id,
+          p_title: listing.title,
+          p_per_day: perDay,
         })
         .then(() => {}, () => {});
     }
-    return users.length;
+    return byUser.size;
   } catch {
     return 0;
   }
