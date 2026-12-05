@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bandLabel, bandTable, funnelSteps, pick, rate, retention } from "./shape";
+import { bandLabel, bandTable, formFunnelSteps, funnelSteps, pick, rate, retention } from "./shape";
 
 describe("the funnel", () => {
   it("gives each step its share of the first and what the previous one lost", () => {
@@ -19,6 +19,15 @@ describe("the funnel", () => {
     expect(steps[1].drop).toBeNull();
     // More at a step than at the one before (annonces published without the form): no loss to report.
     expect(steps[2].drop).toBeNull();
+  });
+
+  it("ends the form's funnel on its own people put online, or leaves « Publié » out", () => {
+    const f = { start: 49, category: 45, photos: 40, details: 38, review: 34, submitted: 33 };
+    const steps = formFunnelSteps(f, 30);
+    expect(steps.map((s) => s.key)).toEqual(["start", "category", "photos", "details", "review", "submitted", "published"]);
+    expect(steps[6].share).toBe(61);
+    expect(steps.every((s) => s.share <= 100)).toBe(true);
+    expect(formFunnelSteps(f, null).map((s) => s.key)).not.toContain("published");
   });
 });
 

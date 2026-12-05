@@ -6,7 +6,7 @@ import type { Settings } from "@/lib/settings/registry";
 import { reactiveRules } from "@/lib/pro/reactivity";
 import { buildInsights, insightRules, type Insight } from "@/lib/analytics/insights";
 import { daysOf, pctChange, type Period } from "@/lib/analytics/period";
-import { funnelSteps, pick, rate } from "@/lib/analytics/shape";
+import { formFunnelSteps, pick, rate } from "@/lib/analytics/shape";
 import * as q from "@/lib/analytics/queries";
 import { formatters } from "../format";
 import { Funnel, LineChart } from "@/components/charts/Charts";
@@ -20,7 +20,7 @@ import { SourcesSummary } from "./Sources";
 export async function Overview({ admin, period, settings, locale }: { admin: SupabaseClient; period: Period; settings: Settings; locale: string }) {
   const t = await getTranslations("adminAnalytics");
   const f = formatters(locale, t("common.tnd"));
-  let data: [q.Kpis, q.Kpis, q.DayPoint[], q.WeekPoint[], q.Marketplace, q.Demand, q.Pro, q.Sources | null];
+  let data: [q.Kpis, q.Kpis, q.DayPoint[], q.WeekPoint[], q.Marketplace, q.Demand, q.Pro, q.Sources | null, q.Conversions | null, q.Conversions | null];
   try {
     data = await Promise.all([
       q.kpis(admin, period.from, period.to),
@@ -33,11 +33,14 @@ export async function Overview({ admin, period, settings, locale }: { admin: Sup
       q.pro(admin, period),
       // The sources' short version; the « Trafic » tab says it when it cannot be read.
       q.sources(admin, period, settings.analytics_top_limit).catch(() => null),
+      // The conversions, now and before: a tile reads « — » when they cannot be read.
+      q.conversions(admin, period.from, period.to).catch(() => null),
+      q.conversions(admin, period.prevFrom, period.prevTo).catch(() => null),
     ]);
   } catch (e) {
     return <ErrorNote text={t("error", { message: errorText(e) })} />;
   }
-  const [cur, prev, series, weeks, market, demand, pro, sources] = data;
+  const [cur, prev, series, weeks, market, demand, pro, sources, conv, convPrev] = data;
 
   // ── Insights ──
   const thisWeek = weeks[weeks.length - 1] ?? {};
@@ -76,21 +79,22 @@ export async function Overview({ admin, period, settings, locale }: { admin: Sup
       hint={opts.hint}
     />
   );
-  const convContact = rate(cur.reveals + cur.visit_requests, cur.listing_views);
-  const convContactPrev = rate(prev.reveals + prev.visit_requests, prev.listing_views);
-  const convSearch = rate(cur.listing_views, cur.searches);
-  const convSearchPrev = rate(prev.listing_views, prev.searches);
-  const convPublish = rate(market.funnel.published, market.funnel.start);
+  // People over people from the same events (0237): out of 100 who did the first thing, how many did the second.
+  const convTile = (key: "conv_contact" | "conv_search" | "conv_publish", of: (c: q.Conversions) => [number, number]) => {
+    const now = conv ? rate(...of(conv)) : null;
+    const before = convPrev ? rate(...of(convPrev)) : null;
+    return (
+      <KpiTile
+        label={t(`kpi.${key}`)}
+        value={f.pct(now)}
+        delta={now !== null && before !== null ? pctChange(now, before) : null}
+        deltaLabel={t("common.previous")} formatDelta={f.delta}
+        hint={t(`kpiHint.${key}`)}
+      />
+    );
+  };
 
-  const steps = funnelSteps([
-    { key: "start", value: market.funnel.start },
-    { key: "category", value: market.funnel.category },
-    { key: "photos", value: market.funnel.photos },
-    { key: "details", value: market.funnel.details },
-    { key: "review", value: market.funnel.review },
-    { key: "submitted", value: market.funnel.submitted },
-    { key: "published", value: market.funnel.published },
-  ]);
+  const steps = formFunnelSteps(market.funnel, conv ? conv.form_published : null);
 
   return (
     <>
@@ -148,9 +152,9 @@ export async function Overview({ admin, period, settings, locale }: { admin: Sup
 
       <Section title={t("overview.convTitle")}>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <KpiTile label={t("kpi.conv_contact")} value={f.pct(convContact)} delta={convContact !== null && convContactPrev !== null ? pctChange(convContact, convContactPrev) : null} deltaLabel={t("common.previous")} formatDelta={f.delta} hint={t("kpiHint.conv_contact")} />
-          <KpiTile label={t("kpi.conv_search")} value={f.pct(convSearch)} delta={convSearch !== null && convSearchPrev !== null ? pctChange(convSearch, convSearchPrev) : null} deltaLabel={t("common.previous")} formatDelta={f.delta} hint={t("kpiHint.conv_search")} />
-          <KpiTile label={t("kpi.conv_publish")} value={f.pct(convPublish)} hint={t("kpiHint.conv_publish")} />
+          {convTile("conv_contact", (c) => [c.viewers_contacted, c.viewers])}
+          {convTile("conv_search", (c) => [c.searchers_viewed, c.searchers])}
+          {convTile("conv_publish", (c) => [c.form_published, c.form_started])}
         </div>
       </Section>
 

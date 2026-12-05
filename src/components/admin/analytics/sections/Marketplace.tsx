@@ -3,7 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import type { Settings } from "@/lib/settings/registry";
 import type { Period } from "@/lib/analytics/period";
-import { bandLabel, bandTable, funnelSteps, RENT_BANDS, SALE_BANDS } from "@/lib/analytics/shape";
+import { bandLabel, bandTable, formFunnelSteps, RENT_BANDS, SALE_BANDS } from "@/lib/analytics/shape";
 import { formatDate } from "@/lib/utils";
 import * as q from "@/lib/analytics/queries";
 import { formatters } from "../format";
@@ -16,21 +16,23 @@ const STATUSES = ["published", "pending_review", "pending_payment", "draft", "re
 export async function Marketplace({ admin, period, settings, locale }: { admin: SupabaseClient; period: Period; settings: Settings; locale: string }) {
   const t = await getTranslations("adminAnalytics");
   const f = formatters(locale, t("common.tnd"));
-  let data: [q.Marketplace, q.DayPoint[]];
+  let data: [q.Marketplace, q.DayPoint[], q.Conversions | null];
   try {
-    data = await Promise.all([q.marketplace(admin, period, settings.analytics_expiring_days), q.series(admin, period)]);
+    data = await Promise.all([
+      q.marketplace(admin, period, settings.analytics_expiring_days),
+      q.series(admin, period),
+      // The funnel's « Publié »: the form's people whose annonce went online (0237); left out when unreadable.
+      q.conversions(admin, period.from, period.to).catch(() => null),
+    ]);
   } catch (e) {
     return <ErrorNote text={t("error", { message: errorText(e) })} />;
   }
-  const [m, series] = data;
+  const [m, series, conv] = data;
   const row = (key: string, cells: Record<string, React.ReactNode>, csv: (string | number | null)[]): TableRow => ({ _key: key, _csv: csv, ...cells });
   const catLabel = (c: { label_fr: string; label_ar: string | null }) => (locale === "ar" && c.label_ar ? c.label_ar : c.label_fr);
   const bands = bandTable(m.price_bands);
   const catBySlug = new Map(m.by_category.map((c) => [c.slug, c]));
-  const steps = funnelSteps([
-    { key: "start", value: m.funnel.start }, { key: "category", value: m.funnel.category }, { key: "photos", value: m.funnel.photos },
-    { key: "details", value: m.funnel.details }, { key: "review", value: m.funnel.review }, { key: "submitted", value: m.funnel.submitted }, { key: "published", value: m.funnel.published },
-  ]);
+  const steps = formFunnelSteps(m.funnel, conv ? conv.form_published : null);
 
   return (
     <>

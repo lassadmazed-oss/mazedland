@@ -20,6 +20,27 @@ export function funnelSteps(steps: readonly { key: string; value: number }[]): F
   });
 }
 
+/**
+ * The publish form's funnel. Its last step, « Publié », is the people of the
+ * form whose annonce went online (0237), never every annonce published in the
+ * period: those include the team's imports and Prospection, and read 8 994 %
+ * of the forms opened. Unknown (the function unreadable): the step is left out.
+ */
+export function formFunnelSteps(
+  f: { start: number; category: number; photos: number; details: number; review: number; submitted: number },
+  published: number | null,
+): FunnelStep[] {
+  return funnelSteps([
+    { key: "start", value: f.start },
+    { key: "category", value: f.category },
+    { key: "photos", value: f.photos },
+    { key: "details", value: f.details },
+    { key: "review", value: f.review },
+    { key: "submitted", value: f.submitted },
+    ...(published === null ? [] : [{ key: "published", value: published }]),
+  ]);
+}
+
 /** The price bands the marketplace aggregation uses (0204), in dinars. */
 export const SALE_BANDS = [
   { band: 1, max: 50_000 },
