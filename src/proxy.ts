@@ -11,6 +11,7 @@ import { annonceExists } from "./lib/annonceExists.server";
 import { crawlerBudget, crawlerOverBudget } from "./lib/crawlerBudget.server";
 import { pageViewRate } from "./lib/pageViewSample";
 import { publicPathOfTwin, queryViewPath } from "./lib/queryViews";
+import { aliasRedirect } from "./lib/hostRedirect";
 
 const intlMiddleware = createIntlMiddleware(routing);
 
@@ -59,6 +60,10 @@ const PAGEVIEW_CONSOLE_SAMPLE = clamp01(process.env.ACTIVITY_PAGEVIEW_CONSOLE_SA
 export async function proxy(req: NextRequest) {
   const t0 = performance.now();
   const { pathname, search } = req.nextUrl;
+
+  // A page asked on the hosting alias moves to the real domain (src/lib/hostRedirect.ts).
+  const moved = aliasRedirect(req.headers.get("host"), pathname, search);
+  if (moved) return NextResponse.redirect(moved, 308);
 
   // A crawler that costs a render per visit and sends nobody (src/lib/crawlers.ts):
   // refused first, before any routing, session or log. /robots.txt and the sitemap
