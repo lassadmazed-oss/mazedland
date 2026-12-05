@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { installContext } from "./context";
-import { guidePlan, mayShowOpenBrowser, safariMajor, withOpenedFlag, withoutOpenedFlag } from "./guide";
+import { carouselStep, guidePlan, mayShowOpenBrowser, safariMajor, stepsKey, withOpenedFlag, withoutOpenedFlag } from "./guide";
 
 const UA = {
   fbAndroid: "Mozilla/5.0 (Linux; Android 14; SM-A546B) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/490.0.0.0;]",
@@ -58,5 +58,29 @@ describe("the install guide's plan (2026-11-25)", () => {
     expect(mayShowOpenBrowser([], now, 2, true)).toBe(false);
     expect(mayShowOpenBrowser([now - 2 * day, now - day], now, 2, false)).toBe(false);
     expect(mayShowOpenBrowser([now - 8 * day, now - day], now, 2, false)).toBe(true);
+  });
+});
+
+describe("the step carousel when Chrome's own offer arrives (2026-12-05)", () => {
+  it("shrinks Android Chrome's pictures to one, and the carousel never reads past the list", () => {
+    const before = plan(UA.chromeAndroid, false);
+    const after = plan(UA.chromeAndroid, true);
+    const n0 = "steps" in before ? before.steps.length : 0;
+    const n1 = "steps" in after ? after.steps.length : 0;
+    expect(n0).toBeGreaterThan(1);
+    expect(n1).toBe(1);
+    // The pictures had turned to the last one when the offer came: that index is past the new list.
+    expect(carouselStep(n0 - 1, n1)).toBe(0);
+    expect(carouselStep(-1, 3)).toBe(0);
+    expect(carouselStep(7, 3)).toBe(2);
+    expect(carouselStep(Number.NaN, 3)).toBe(0);
+    expect(carouselStep(2, 0)).toBe(0);
+  });
+
+  it("gives a new list a new key, so the carousel starts again at its first picture", () => {
+    const keyOf = (p: ReturnType<typeof plan>) => ("steps" in p ? stepsKey(p.steps) : "");
+    expect(keyOf(plan(UA.chromeAndroid, false))).not.toBe(keyOf(plan(UA.chromeAndroid, true)));
+    // The same list on the next render keeps its key: the pictures go on turning where they were.
+    expect(keyOf(plan(UA.chromeAndroid, false))).toBe(keyOf(plan(UA.chromeAndroid, false)));
   });
 });
