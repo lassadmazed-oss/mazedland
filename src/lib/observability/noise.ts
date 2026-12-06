@@ -42,6 +42,11 @@ const FOREIGN: readonly RegExp[] = [
   // which is gone or not there yet (2026-11-15, an annonce opened from a « Mazed » post,
   // FBIOS on iOS 18.7). The site never touches `window.webkit`.
   /evaluating 'window\.webkit\.messageHandlers/i,
+  // Brave's own crypto wallet on iPhone: the browser runs its script in every page and
+  // it sets `window.ethereum.selectedAddress` before `window.ethereum` exists (2026-12-06,
+  // an annonce opened from a « Mazed » post, Brave on iOS 18.7, stack « global code » at
+  // the page's line 1). The site never touches `window.ethereum`.
+  /window\.ethereum\.selectedAddress/i,
 ];
 
 /**

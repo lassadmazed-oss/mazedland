@@ -84,6 +84,12 @@ describe("isForeignNoise", () => {
     expect(isForeignNoise("TypeError: webkitRequestFullscreen is not a function")).toBe(false);
   });
 
+  it("drops the wallet Brave runs in every page on iPhone", () => {
+    expect(isForeignNoise("TypeError: undefined is not an object (evaluating 'window.ethereum.selectedAddress = undefined')")).toBe(true);
+    // Another error on the same visit is still read.
+    expect(isForeignNoise("TypeError: undefined is not an object (evaluating 'listing.photos')")).toBe(false);
+  });
+
   it("keeps a timeout that is the site's own", () => {
     expect(isForeignNoise("Error: Request to /api/listings timed out.")).toBe(false);
     expect(isForeignNoise("TimeoutError: signal timed out")).toBe(false);

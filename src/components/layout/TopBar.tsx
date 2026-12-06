@@ -132,7 +132,13 @@ export function TopBar() {
         {/* TRAILING — install the app, notifications bell, locale switcher */}
         <div className="flex items-center gap-1">
           {installOn && <InstallButton scope="site" variant="icon" />}
-          {(sheetOn || openBrowserOn) && <InstallGuide />}
+          {/* Optional: its code loads after the page, and a failed load (a crawler's renderer, a
+              dropped connection) left the whole page on « Une erreur est survenue » (2026-12-06). */}
+          {(sheetOn || openBrowserOn) && (
+            <Optional name="install-guide">
+              <InstallGuide />
+            </Optional>
+          )}
           <Optional name="bell" fallback={<span className="inline-block h-9 w-9" />}>
             <NotificationBell />
           </Optional>
