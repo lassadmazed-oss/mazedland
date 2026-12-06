@@ -70,6 +70,9 @@ export const SETTINGS = {
   // for the visitors who came from an ad or a social post, or every phone when switched on;
   // after so many seconds, once a day at most, so many times in all.
   install_sheet_enabled: { group: "features", type: "bool", default: true, client: true },
+  // The installed app (on the phone or tablet home screen) does not zoom when pinched or
+  // double-tapped; a browser tab still does (src/lib/appZoom.ts, the owner 2026-12-06).
+  app_no_zoom: { group: "features", type: "bool", default: true, client: true },
   // Inside Facebook / Instagram / Messenger / TikTok: « open it in your browser » first
   // (src/components/layout/install/InstallGuide.tsx), once a visit, this many times a week.
   install_open_browser_enabled: { group: "features", type: "bool", default: true, client: true },
