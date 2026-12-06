@@ -13,6 +13,7 @@ import { jakarta, cairo } from "../fonts";
 import { MobileShell } from "@/components/layout/MobileShell";
 import { CardIconSprite } from "@/components/icons/CardIcons";
 import { DOM_GUARD_SCRIPT } from "@/lib/domGuard";
+import { APP_NO_ZOOM_SCRIPT } from "@/lib/appZoom";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { NetworkStatus } from "@/components/layout/NetworkStatus";
 import { PWARegister } from "@/components/layout/PWARegister";
@@ -144,6 +145,8 @@ export default async function LocaleLayout({
         {/* First, before React starts: a page rewritten by the browser's translation
             (or an extension) no longer breaks into the error page (src/lib/domGuard.ts). */}
         <script dangerouslySetInnerHTML={{ __html: DOM_GUARD_SCRIPT }} />
+        {/* The installed app does not zoom under the fingers; a browser tab still does (src/lib/appZoom.ts). */}
+        {settings.app_no_zoom && <script dangerouslySetInnerHTML={{ __html: APP_NO_ZOOM_SCRIPT }} />}
         {/*
           Warm TCP + TLS + HTTP/2 connections to origins we hit early
           on every page so the first auth/db/storage call saves the

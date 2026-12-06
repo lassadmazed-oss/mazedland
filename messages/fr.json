@@ -6174,6 +6174,10 @@
       "label": "Proposer d'installer l'app (fenêtre)",
       "hint": "Sur le téléphone, une fenêtre au milieu de l'écran montre en images, étape par étape, comment installer Mazed sur ce téléphone et ce navigateur (iPhone, Android), avec un cercle rouge sur ce qu'il faut toucher."
     },
+    "app_no_zoom": {
+      "label": "Pas de zoom dans l'app installée",
+      "hint": "Dans l'app installée sur le téléphone ou la tablette, la page ne grossit plus quand on la pince ou qu'on la touche deux fois : elle reste comme une vraie app. Dans le navigateur, le zoom reste possible. Le zoom des photos en plein écran marche toujours."
+    },
     "install_open_browser_enabled": {
       "label": "Demander d'ouvrir le navigateur (Facebook, Instagram)",
       "hint": "Dans la fenêtre de Facebook, Instagram, Messenger ou TikTok, l'app ne peut pas s'installer : une fenêtre demande d'abord d'ouvrir la page dans Chrome ou Safari (sur Android d'une touche), toujours avec « Plus tard »."
