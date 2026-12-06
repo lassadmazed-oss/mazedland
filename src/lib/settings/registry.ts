@@ -173,6 +173,11 @@ export const SETTINGS = {
   // many times a photo grows. Uploads are 1600 px long, so past 3 it blurs.
   gallery_zoom: { group: "publication", type: "bool", default: true, client: true },
   gallery_zoom_max: { group: "publication", type: "int", default: 3, min: 2, max: 4, choices: [2, 3, 4], client: true },
+  // How sharp a photo is asked for on a phone, in pixels per CSS pixel (src/lib/photoDensity.ts,
+  // 2026-12-06, the owner: « التصاور رزينة »). At 2 a home card gets the 640 px file instead of
+  // the 1080 px one and the annonce's photo the 1080 instead of the 1600; at 3 no phone is capped.
+  // The full-screen gallery and its zoom always get the largest.
+  photo_max_density: { group: "publication", type: "number", default: 2, min: 2, max: 3, step: 0.5, choices: [2, 2.5, 3], client: true },
   // An annonce's views (distinct visitors, the seller left out) on its page, from this many on;
   // below, « 3 vues » would tell a buyer the site is empty. 0: never; 1: always.
   listing_views_public_min: { group: "publication", type: "int", default: 50, min: 0, max: 1000, choices: [0, 1, 20, 50, 100, 200] },

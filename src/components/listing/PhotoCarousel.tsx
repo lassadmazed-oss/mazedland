@@ -285,6 +285,9 @@ export function PhotoCarousel({
                           // uploaded (1600 px on its long side) rather than a
                           // screen-wide copy blown up.
                           sizes={zoomed ? "1920px" : modal ? "100vw" : "(min-width: 1024px) 1100px, 100vw"}
+                          // Opened full screen, the photo is there to be looked at closely:
+                          // every pixel the screen has (in the page, photo_max_density).
+                          fullDensity={modal || zoomed}
                           placeholder={blur ? "blur" : "empty"}
                           blurDataURL={blur}
                           className={`${modal ? "object-contain" : "object-cover"} ${zoomOn ? "select-none" : ""}`}

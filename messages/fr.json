@@ -5815,6 +5815,10 @@
       "label": "Zoom jusqu'à",
       "hint": "Combien de fois une photo peut grandir. Les photos sont envoyées en 1600 px : au-delà de 3 fois, elles deviennent floues."
     },
+    "photo_max_density": {
+      "label": "Netteté des photos sur téléphone",
+      "hint": "Combien de points de l'écran par point de la page on demande pour une photo. À 2, une carte de l'accueil prend la photo de 640 px au lieu de 1080 et la photo d'une annonce celle de 1080 au lieu de 1600 : deux fois plus légères, et l'œil ne voit pas la différence. À 3, comme avant. La photo ouverte en plein écran reste toujours la plus grande."
+    },
     "listing_views_public_min": {
       "label": "Nombre de vues sur l'annonce à partir de",
       "hint": "Les visiteurs voient le nombre de vues sur la page de l'annonce à partir de ce seuil (visiteurs différents, le vendeur n'est pas compté). En dessous, rien ne s'affiche. Le vendeur voit toujours les siennes dans « Mes annonces ». 1 : toujours."

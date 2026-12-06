@@ -532,6 +532,7 @@ export default async function AnnoncesPage({
   // A page past the end falls back to page 1, which has the strip too.
   const featured = page === 1 ? featuredRows : [];
   const topRows = page === 1 ? topRowsAll : [];
+  const topStripShown = topRows.length > 0 && rows.length > 0;
 
   // The chosen governorate's délégations that have annonces online, in the
   // reader's alphabet — plus the one asked, even with nothing left in it.
@@ -1121,16 +1122,22 @@ export default async function AnnoncesPage({
 
       {/* « À la une »: the « Top de la recherche » annonces, above the list
           rather than at its head, so the list itself opens on the newest one. */}
-      {topRows.length > 0 && rows.length > 0 && (
+      {topStripShown && (
         <section className="mt-6" aria-labelledby="top-strip-title">
           <h2 id="top-strip-title" className="text-[15px] font-extrabold text-foreground">
             {t("topStripTitle")}
           </h2>
           <Impressions ids={topRows.map((r) => r.id)} surface="catalogue_top" />
           <ul className="-mx-4 mt-3 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:scroll-px-0 sm:grid sm:grid-cols-2 sm:gap-x-3 sm:gap-y-7 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-3 lg:gap-x-5 xl:grid-cols-4">
-            {topRows.map((r) => (
+            {topRows.map((r, i) => (
               <li key={r.id} className="w-[46vw] max-w-[260px] shrink-0 snap-start sm:w-auto sm:max-w-none">
-                <AnnonceCard listing={r} sizes="(min-width: 1280px) 300px, (min-width: 1024px) 30vw, (min-width: 640px) 45vw, 46vw" />
+                <AnnonceCard
+                  listing={r}
+                  // The strip is what a phone shows first, two cards wide: their photos are the
+                  // page's first picture, and loaded last while lazy (LCP 7 s on a slow 4G, 2026-12-06).
+                  priority={i < 2}
+                  sizes="(min-width: 1280px) 300px, (min-width: 1024px) 30vw, (min-width: 640px) 45vw, 46vw"
+                />
               </li>
             ))}
           </ul>
@@ -1251,8 +1258,9 @@ export default async function AnnoncesPage({
                 <AnnonceCard
                   listing={r}
                   // The first row only: on a phone that is one or two photos, and four
-                  // high-priority downloads competed with the first one (2026-11-25).
-                  priority={i < (settings.catalogue_phone_columns === 2 ? 2 : 1)}
+                  // high-priority downloads competed with the first one (2026-11-25). Not
+                  // under the « À la une » strip, whose photos come first on the screen.
+                  priority={!topStripShown && i < (settings.catalogue_phone_columns === 2 ? 2 : 1)}
                   sizes={`(min-width: 1280px) 300px, (min-width: 1024px) 30vw, (min-width: 640px) 45vw, ${settings.catalogue_phone_columns === 2 ? "46vw" : "92vw"}`}
                   // Kept in by the « libre avant » filter because the owner gave
                   // no date: say so, rather than let it pass as a match.
