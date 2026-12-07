@@ -19,7 +19,7 @@ import { getSettings } from "@/lib/settings/server";
 import { settleGovernorate } from "@/lib/geo/placeGovernorate";
 import type { TunisianGovernorate } from "@/lib/tunisia";
 import {
-  confirmBlockers, countFigures, dealWord, draftToListingBody, FIGURE_KINDS, fillTemplate, photoPathOf, propertyLine, publishBlockers, readDraft, startOfTunisiaDay, statusAfter,
+  areaWaived, confirmBlockers, countFigures, dealWord, draftToListingBody, FIGURE_KINDS, fillTemplate, photoPathOf, propertyLine, publishBlockers, readDraft, startOfTunisiaDay, statusAfter, unansweredQuestions,
   type Channel, type ConfirmBlocker, type MemberFigures, type PublishBlocker,
 } from "./model";
 import { addEvent, loadLead, syncLeadWithListing, tokenHash, type LeadRow } from "./online";
@@ -447,21 +447,19 @@ export async function publishLead(
   if (!listing) return { ok: false, error: "listing_missing" };
 
   // Every question the category requires for this deal, answered with a
-  // figure a property can have (the same check as the seller's submit).
+  // figure a property can have (the same check as the seller's submit) — but
+  // the area, when the team chose « المساحة عند الطلب » (2026-12-07).
   const { data: questions } = await admin
     .from("category_attributes")
     .select("field_key, deal_types")
     .eq("category_id", listing.category_id)
     .eq("required", true);
-  const deal = asDealType(listing.deal_type as string | null);
-  const attrs = (listing.attributes ?? {}) as Record<string, unknown>;
-  const unanswered = ((questions ?? []) as { field_key: string; deal_types: string[] | null }[])
-    .filter((q) => !q.deal_types || q.deal_types.length === 0 || q.deal_types.includes(deal))
-    .filter((q) => {
-      const v = attrs[q.field_key];
-      return v == null || String(v).trim() === "" || attributeOutOfBounds(q.field_key, v);
-    })
-    .map((q) => q.field_key);
+  const unanswered = unansweredQuestions(
+    (questions ?? []) as { field_key: string; deal_types: string[] | null }[],
+    asDealType(listing.deal_type as string | null),
+    (listing.attributes ?? {}) as Record<string, unknown>,
+    { areaWaived: areaWaived(draft, site.prospect_area_on_request), outOfBounds: attributeOutOfBounds },
+  );
   if (unanswered.length > 0) return { ok: false, error: "attribute_required", fields: unanswered };
 
   const from = ["draft", "rejected", "pending_payment"];

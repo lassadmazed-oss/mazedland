@@ -381,6 +381,9 @@ export const SETTINGS = {
   prospect_area_min: { group: "limits", type: "int", default: 10, min: 1, max: 100, unit: "sqm", choices: [5, 10, 20, 30], client: true, href: "/admin/prospection" },
   // A price the team types under this is no price: the annonce says « السوم عند الطلب » (39 said « 1 DT », 2026-12-05).
   prospect_price_min: { group: "limits", type: "int", default: 50, min: 1, max: 10000, unit: "tnd", choices: [10, 50, 100, 500], client: true, href: "/admin/prospection" },
+  // « المساحة عند الطلب » (2026-12-07, the owner): the team marks a post that gives no area, and the annonce goes online
+  // without one — the category's required area is waived for the team's annonces only. Off: the area must be typed.
+  prospect_area_on_request: { group: "limits", type: "bool", default: true, client: true, href: "/admin/prospection" },
   // The team of Mazed Immo publishes past an owner's free places (2026-11-16): its members are staff with an admin
   // account, not sellers. Off: only the whole-console admin does, a member is held to the owner's places (402).
   // The moderation is unchanged either way: an annonce still waits for an admin when auto-publication is off.

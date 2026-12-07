@@ -127,8 +127,13 @@ export function fillTemplate(template: string, vars: Record<string, string | nul
  * The team's draft: the assistant's fields, plus « السوم عند الطلب » chosen on
  * purpose. Before that choice existed the team typed « 1 » for an unknown price,
  * and 39 annonces said « 1 DT » (owner, 2026-12-05).
+ *
+ * « المساحة عند الطلب » likewise (owner, 2026-12-07): a post that gives no area
+ * goes online without one, said on purpose. Without it, an area under
+ * prospect_area_min was saved empty, and the categories that require an area
+ * refused the annonce at « Publier » (62 leads stuck at « a dit oui »).
  */
-export type ProspectDraft = ListingDraft & { priceOnRequest: boolean };
+export type ProspectDraft = ListingDraft & { priceOnRequest: boolean; areaOnRequest: boolean };
 
 /**
  * A stored draft read back safely: jsonb can hold anything, and the team edits it by hand.
@@ -154,6 +159,7 @@ export function readDraft(raw: unknown, opts: { minArea?: number; minPrice?: num
     price = null;
     priceOnRequest = true;
   }
+  const areaOnRequest = r.areaOnRequest === true;
   return {
     deal: r.deal === "rent" ? "rent" : "sale",
     categorySlug: str(r.categorySlug, 60),
@@ -161,7 +167,8 @@ export function readDraft(raw: unknown, opts: { minArea?: number; minPrice?: num
     delegation: str(r.delegation, 80),
     price,
     priceOnRequest,
-    areaSqm: num(r.areaSqm, Math.max(1, opts.minArea ?? 1), 10_000_000),
+    areaOnRequest,
+    areaSqm: areaOnRequest ? null : num(r.areaSqm, Math.max(1, opts.minArea ?? 1), 10_000_000),
     rooms: num(r.rooms, 0, 50),
     bathrooms: num(r.bathrooms, 0, 20),
     floor: num(r.floor, 0, 100),
@@ -266,7 +273,7 @@ export function confirmBlockers(input: {
   return out;
 }
 
-export type PublishBlocker = "wrong_step" | "no_listing" | "photos" | "photos_not_checked" | "no_price";
+export type PublishBlocker = "wrong_step" | "no_listing" | "photos" | "photos_not_checked" | "no_price" | "no_area";
 
 /** Why a confirmed lead cannot go online yet. `minPhotos` is the site's own minimum (moderation_min_photos). */
 export function publishBlockers(input: {
@@ -275,9 +282,13 @@ export function publishBlockers(input: {
   photoCount: number;
   minPhotos: number;
   photosChecked: boolean;
-  draft: ListingDraft & { priceOnRequest?: boolean };
+  draft: ListingDraft & { priceOnRequest?: boolean; areaOnRequest?: boolean };
   /** The site's own switch for this deal (price_on_request_sale / _rent): off, a price is required. */
   onRequestAllowed?: boolean;
+  /** The category asks an area for this deal (category_attributes, required). */
+  areaRequired?: boolean;
+  /** prospect_area_on_request: off, a required area must be typed. */
+  areaOnRequestAllowed?: boolean;
 }): PublishBlocker[] {
   const out: PublishBlocker[] = [];
   if (input.status !== "confirmed") out.push("wrong_step");
@@ -286,7 +297,35 @@ export function publishBlockers(input: {
   if (!input.photosChecked) out.push("photos_not_checked");
   // No price: fine only when « السوم عند الطلب » was chosen and the site offers it.
   if (input.draft.price == null && !(input.draft.priceOnRequest && input.onRequestAllowed !== false)) out.push("no_price");
+  // No area where the category asks one: fine only when « المساحة عند الطلب » was chosen and the console offers it.
+  if (input.areaRequired && input.draft.areaSqm == null && !areaWaived(input.draft, input.areaOnRequestAllowed)) out.push("no_area");
   return out;
+}
+
+/** « المساحة عند الطلب » chosen, and the console offers it (prospect_area_on_request). */
+export function areaWaived(draft: { areaOnRequest?: boolean }, allowed: boolean | undefined): boolean {
+  return draft.areaOnRequest === true && allowed !== false;
+}
+
+/**
+ * The category's required questions this annonce leaves unanswered (the same
+ * check as the seller's submit), less the area when it is « عند الطلب ». Only
+ * the area: rooms and the rest are still asked.
+ */
+export function unansweredQuestions(
+  questions: readonly { field_key: string; deal_types: readonly string[] | null }[],
+  deal: string,
+  attrs: Record<string, unknown>,
+  opts: { areaWaived: boolean; outOfBounds: (key: string, value: unknown) => boolean },
+): string[] {
+  return questions
+    .filter((q) => !q.deal_types || q.deal_types.length === 0 || q.deal_types.includes(deal))
+    .filter((q) => !(opts.areaWaived && q.field_key === "area_sqm"))
+    .filter((q) => {
+      const v = attrs[q.field_key];
+      return v == null || String(v).trim() === "" || opts.outOfBounds(q.field_key, v);
+    })
+    .map((q) => q.field_key);
 }
 
 /** How a lead moves when something is recorded on it. */

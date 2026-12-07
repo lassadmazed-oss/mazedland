@@ -39,14 +39,16 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
   const origin = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host") ?? "www.mazed.immo"}`;
   const settings = await getSettings();
 
-  const [{ data: eventRows }, { data: listing }, { data: photoRows }, warnings, { data: members }, { data: catRows }, made, ask, confirmMsg] = await Promise.all([
+  const [{ data: eventRows }, { data: listing }, { data: photoRows }, warnings, { data: members }, { data: catRows }, { data: areaRows }, made, ask, confirmMsg] = await Promise.all([
     admin.from("prospect_events").select("id, kind, channel, note, actor_id, created_at").eq("lead_id", id).order("created_at", { ascending: false }).limit(100),
     lead.listing_id ? admin.from("listings").select("id, status").eq("id", lead.listing_id).maybeSingle() : Promise.resolve({ data: null }),
     lead.listing_id ? admin.from("listing_photos").select("storage_path, sort_order").eq("listing_id", lead.listing_id).order("sort_order") : Promise.resolve({ data: [] }),
     leadWarnings(admin, { phone: lead.phone, sourceUrl: lead.source_url, excludeId: id, listingId: lead.listing_id }),
     // Who a lead can be given to: the owner's choice, so a member is not shown the team.
     everyone ? admin.from("profiles").select("id, full_name").eq("role", "admin").is("banned_at", null).limit(100) : Promise.resolve({ data: [] as { id: string; full_name: string | null }[] }),
-    admin.from("categories").select("slug, label_fr, label_ar, kind, parent_id").eq("is_active", true),
+    admin.from("categories").select("id, slug, label_fr, label_ar, kind, parent_id").eq("is_active", true),
+    // Where an area is required: « Publier » says so before the click, with « المساحة عند الطلب » beside it.
+    admin.from("category_attributes").select("category_id, deal_types").eq("field_key", "area_sqm").eq("required", true),
     contactsToday(admin, user.id),
     askMessage(lead, origin),
     confirmMessage(lead, origin),
@@ -121,7 +123,11 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
         members={everyone ? [...names.entries()].map(([mid, name]) => ({ id: mid, name })) : []}
         categories={(catRows ?? [])
           .filter((c) => c.parent_id != null)
-          .map((c) => ({ slug: c.slug as string, label: categoryLabel(c as { label_fr: string; label_ar: string | null }, locale) }))
+          .map((c) => {
+            const rule = (areaRows ?? []).find((a) => a.category_id === c.id) as { deal_types: string[] | null } | undefined;
+            const areaFor = !rule ? [] : (["sale", "rent"] as const).filter((d) => !rule.deal_types || rule.deal_types.length === 0 || rule.deal_types.includes(d));
+            return { slug: c.slug as string, label: categoryLabel(c as { label_fr: string; label_ar: string | null }, locale), areaFor };
+          })
           .sort((a, b) => a.label.localeCompare(b.label, locale))}
         governorates={TUNISIAN_GOVERNORATES.map((g) => ({ value: g, label: governorateLabel(g, locale) }))}
         minPhotos={settings.moderation_min_photos}
