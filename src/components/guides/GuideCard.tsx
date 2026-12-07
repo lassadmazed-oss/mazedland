@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { SafeImage } from "@/components/media/SafeImage";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { propertyPhotoUrl } from "@/lib/imageUrl";
@@ -40,7 +40,9 @@ export async function GuideCard({
           ends of it (« Les documents à vérifie… », the owner from his phone, 2026-12-04). */}
       <div className="mazed-photo-frame aspect-[16/9]">
         {guide.cover_path ? (
-          <Image
+          // SafeImage: no sharper on a phone than its screen shows (photo_max_density), and the
+          // original if a size fails.
+          <SafeImage
             src={propertyPhotoUrl(guide.cover_path)}
             alt=""
             fill
