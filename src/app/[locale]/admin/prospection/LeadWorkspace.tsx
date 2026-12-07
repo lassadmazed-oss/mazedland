@@ -81,7 +81,8 @@ export function LeadWorkspace(props: {
   canAssign: boolean;
   /** The whole-console admin publishes past the owner's places; a member of the team does not (publishLead). */
   unlimited: boolean;
-  categories: { slug: string; label: string }[];
+  /** `areaFor`: the deals for which the category requires an area (category_attributes). */
+  categories: { slug: string; label: string; areaFor: ("sale" | "rent")[] }[];
   governorates: { value: string; label: string }[];
   minPhotos: number;
   contactsLeft: number;
@@ -122,7 +123,11 @@ export function LeadWorkspace(props: {
   const [area, setArea] = useState(draft.areaSqm != null ? String(draft.areaSqm) : "");
   // « 1 » typed for « I don't know » put « 1 m² » on annonces: under the console's floor nothing is saved.
   const minArea = useSetting("prospect_area_min");
-  const areaTooSmall = area.trim() !== "" && Number.isFinite(Number(area)) && Number(area) < minArea;
+  // « المساحة عند الطلب » (2026-12-07): no area said on purpose, and « Publier » lets the annonce through without one.
+  const [areaAsked, setAreaAsked] = useState(draft.areaOnRequest === true);
+  const areaOnRequestAllowed = useSetting("prospect_area_on_request");
+  const areaOnRequest = areaAsked && areaOnRequestAllowed;
+  const areaTooSmall = !areaOnRequest && area.trim() !== "" && Number.isFinite(Number(area)) && Number(area) < minArea;
   const [rooms, setRooms] = useState(draft.rooms != null ? String(draft.rooms) : "");
   const [bathrooms, setBathrooms] = useState(draft.bathrooms != null ? String(draft.bathrooms) : "");
   const [title, setTitle] = useState(draft.title ?? "");
@@ -195,7 +200,8 @@ export function LeadWorkspace(props: {
     const n = (v: string) => (v.trim() === "" || !Number.isFinite(Number(v)) ? null : Number(v));
     return {
       deal, categorySlug: category || null, governorate: governorate || null, delegation: delegation.trim() || null,
-      price: priceOnRequest || priceTooSmall ? null : n(price), priceOnRequest: priceOnRequest || priceTooSmall, areaSqm: areaTooSmall ? null : n(area), rooms: n(rooms), bathrooms: n(bathrooms),
+      price: priceOnRequest || priceTooSmall ? null : n(price), priceOnRequest: priceOnRequest || priceTooSmall,
+      areaSqm: areaOnRequest || areaTooSmall ? null : n(area), areaOnRequest, rooms: n(rooms), bathrooms: n(bathrooms),
       title: title.trim() || null, description: description.trim() || null,
     };
   };
@@ -255,12 +261,31 @@ export function LeadWorkspace(props: {
       if (!r.ok) {
         const blockers = Array.isArray(r.json.blockers) ? (r.json.blockers as string[]) : [];
         if (blockers.length) return { tone: "bad", text: blockers.map((b) => t(`work.publishBlockers.${b}`, { min: minPhotos })).join(" · ") };
+        // The category's required answers, named: « la surface (ou « Surface sur demande ») », not « surface, pièces… ».
+        const fields = r.json.error === "attribute_required" && Array.isArray(r.json.fields) ? (r.json.fields as string[]) : [];
+        if (fields.length && fields.every((f) => t.has(`work.requiredField.${f}`))) {
+          return { tone: "bad", text: `${t("work.missing")} ${fields.map((f) => t(`work.requiredField.${f}`)).join(" · ")}` };
+        }
         return { tone: "bad", text: errorText(r.json.error) };
       }
       router.refresh();
       const sms = r.json.sms as { sent?: boolean; error?: string } | null;
       if (r.json.outcome === "pending_review") return { tone: "ok", text: t("work.publishedPending") };
       return { tone: "ok", text: sms?.sent ? t("work.publishedSms") : t("work.publishedNoSms", { error: sms?.error ?? "—" }) };
+    });
+
+  /** « Publier » held by a missing price or area: one tap says « عند الطلب » and saves it (owner, 2026-12-07). */
+  const pass = (kind: "price" | "area") =>
+    run(`pass-${kind}`, async () => {
+      const d = draftBody();
+      const next = kind === "price" ? { ...d, price: null, priceOnRequest: true } : { ...d, areaSqm: null, areaOnRequest: true };
+      // The draft alone: after the yes, the number and the kind are locked anyway.
+      const r = await call(base, "PATCH", { action: "update", draft: next });
+      if (!r.ok) return { tone: "bad", text: errorText(r.json.error) };
+      if (kind === "price") setOnRequest(true);
+      else setAreaAsked(true);
+      router.refresh();
+      return { tone: "ok", text: t("work.saved") };
     });
 
   const resendSms = () =>
@@ -324,11 +349,24 @@ export function LeadWorkspace(props: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [photos, pending]);
 
-  const draftNow = useMemo(() => ({ ...draft, deal, categorySlug: category || null, governorate: governorate || null, title: title.trim() || null, price: priceOnRequest || priceTooSmall || price.trim() === "" ? null : Number(price), priceOnRequest: priceOnRequest || priceTooSmall }), [draft, deal, category, governorate, title, price, priceOnRequest, priceTooSmall]);
+  const draftNow = useMemo(
+    () => ({
+      ...draft, deal, categorySlug: category || null, governorate: governorate || null, title: title.trim() || null,
+      price: priceOnRequest || priceTooSmall || price.trim() === "" ? null : Number(price), priceOnRequest: priceOnRequest || priceTooSmall,
+      areaSqm: areaOnRequest || areaTooSmall || area.trim() === "" || !Number.isFinite(Number(area)) ? null : Number(area), areaOnRequest,
+    }),
+    [draft, deal, category, governorate, title, price, priceOnRequest, priceTooSmall, area, areaOnRequest, areaTooSmall],
+  );
   const confirmHints = confirmBlockers({ status: lead.status, phone: phone ? phone : null, doNotContact: warnings.doNotContact, draft: draftNow, reply, channel: replyChannel || null });
   const publishHints = publishBlockers({
     status: lead.status, hasListing: !!lead.listingId, photoCount: photos.length, minPhotos, photosChecked: checkedNoPhone && checkedNoMark, draft: draftNow, onRequestAllowed,
+    areaRequired: categories.find((c) => c.slug === category)?.areaFor.includes(deal) ?? false, areaOnRequestAllowed,
   });
+  // The figures the owner did not give, each with its one-tap « عند الطلب » (the switch must be on).
+  const canPass = {
+    price: publishHints.includes("no_price") && onRequestAllowed,
+    area: publishHints.includes("no_area") && areaOnRequestAllowed,
+  };
   const waUrl = lead.phone ? `https://wa.me/${lead.phone.replace(/\D/g, "")}?text=${encodeURIComponent(ask)}` : null;
   const smsUrl = lead.phone ? `sms:${lead.phone}?body=${encodeURIComponent(ask)}` : null;
   const telUrl = lead.phone ? `tel:${lead.phone}` : null;
@@ -543,24 +581,13 @@ export function LeadWorkspace(props: {
               <div>
                 <span className={label}>{t("work.price")}</span>
                 {onRequestAllowed && (
-                  <div className="mt-1 grid grid-cols-2 gap-2" role="group" aria-label={t("work.price")}>
-                    {([false, true] as const).map((asked) => (
-                      <button
-                        key={String(asked)}
-                        type="button"
-                        aria-pressed={priceOnRequest === asked}
-                        onClick={() => setOnRequest(asked)}
-                        disabled={locked}
-                        className={`flex h-10 items-center justify-center rounded-xl border px-2 text-[13px] font-bold transition disabled:opacity-60 ${
-                          priceOnRequest === asked
-                            ? "border-[var(--gold)] bg-[var(--gold)] text-[var(--background)]"
-                            : "border-border bg-surface text-foreground hover:border-[var(--gold-soft)]"
-                        }`}
-                      >
-                        {t(asked ? "work.priceMode.onRequest" : "work.priceMode.amount")}
-                      </button>
-                    ))}
-                  </div>
+                  <OnRequestSwitch
+                    label={t("work.price")}
+                    asked={priceOnRequest}
+                    onChange={setOnRequest}
+                    disabled={locked}
+                    words={[t("work.priceMode.amount"), t("work.priceMode.onRequest")]}
+                  />
                 )}
                 {priceOnRequest ? (
                   <p className="mt-1.5 text-[12px] text-muted">{t("work.priceOnRequestNote")}</p>
@@ -577,15 +604,32 @@ export function LeadWorkspace(props: {
                   </label>
                 )}
               </div>
-              <label className={label}>{t("work.area")}
-                <input value={area} onChange={(e) => setArea(e.target.value)} inputMode="decimal" dir="ltr" disabled={locked} className={field} aria-invalid={areaTooSmall || undefined} />
-                {areaTooSmall ? (
-                  <span className="mt-1 flex items-start gap-1 text-[12px] font-normal text-[var(--tone-bad)]">
-                    <CircleAlert className="mt-0.5 size-3.5 shrink-0" />
-                    {t("work.areaTooSmall", { min: minArea })}
-                  </span>
-                ) : null}
-              </label>
+              <div>
+                <span className={label}>{t("work.area")}</span>
+                {areaOnRequestAllowed && (
+                  <OnRequestSwitch
+                    label={t("work.area")}
+                    asked={areaOnRequest}
+                    onChange={setAreaAsked}
+                    disabled={locked}
+                    words={[t("work.areaMode.amount"), t("work.areaMode.onRequest")]}
+                  />
+                )}
+                {areaOnRequest ? (
+                  <p className="mt-1.5 text-[12px] text-muted">{t("work.areaOnRequestNote")}</p>
+                ) : (
+                  <label className="block">
+                    <span className="sr-only">{t("work.area")}</span>
+                    <input value={area} onChange={(e) => setArea(e.target.value)} inputMode="decimal" dir="ltr" disabled={locked} className={field} aria-invalid={areaTooSmall || undefined} />
+                    {areaTooSmall ? (
+                      <span className="mt-1 flex items-start gap-1 text-[12px] font-normal text-[var(--tone-bad)]">
+                        <CircleAlert className="mt-0.5 size-3.5 shrink-0" />
+                        {t("work.areaTooSmall", { min: minArea })}
+                      </span>
+                    ) : null}
+                  </label>
+                )}
+              </div>
             </div>
             <label className={`${label} mt-3`}>{t("work.titleField")}
               <input value={title} onChange={(e) => setTitle(e.target.value)} disabled={locked} className={field} maxLength={140} />
@@ -847,6 +891,24 @@ export function LeadWorkspace(props: {
                   {publishHints.length > 0 && photos.length > 0 ? (
                     <p className="mt-2 text-[12.5px] text-muted">{t("work.missing")} {publishHints.map((b) => t(`work.publishBlockers.${b}`, { min: minPhotos })).join(" · ")}</p>
                   ) : null}
+                  {canPass.price || canPass.area ? (
+                    // The owner gave no price or no area: the annonce passes « عند الطلب » in one tap, nothing typed in (2026-12-07).
+                    <div className="mt-3 rounded-xl bg-surface-2 p-3">
+                      <p className="text-[12.5px] font-bold">{t("work.passTitle")}</p>
+                      <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        {canPass.price ? (
+                          <AdminButton variant="default" size="md" pending={busy === "pass-price"} onClick={() => void pass("price")}>
+                            {t("work.passPrice")}
+                          </AdminButton>
+                        ) : null}
+                        {canPass.area ? (
+                          <AdminButton variant="default" size="md" pending={busy === "pass-area"} onClick={() => void pass("area")}>
+                            {t("work.passArea")}
+                          </AdminButton>
+                        ) : null}
+                      </div>
+                    </div>
+                  ) : null}
                   <div className="mt-4">
                     <AdminButton variant="primary" size="md" className={big} pending={busy === "publish"} disabled={pending > 0} disabledReason={t("work.uploading")} onClick={() => void publish()}>
                       {t("work.publish")}
@@ -900,6 +962,30 @@ export function LeadWorkspace(props: {
           ))}
         </ul>
       </details>
+    </div>
+  );
+}
+
+/** « Prix connu | Prix sur demande », « Surface connue | Surface sur demande »: two pressed-or-not buttons. */
+function OnRequestSwitch(p: { label: string; asked: boolean; onChange: (asked: boolean) => void; disabled: boolean; words: [amount: string, onRequest: string] }) {
+  return (
+    <div className="mt-1 grid grid-cols-2 gap-2" role="group" aria-label={p.label}>
+      {([false, true] as const).map((asked) => (
+        <button
+          key={String(asked)}
+          type="button"
+          aria-pressed={p.asked === asked}
+          onClick={() => p.onChange(asked)}
+          disabled={p.disabled}
+          className={`flex h-10 items-center justify-center rounded-xl border px-2 text-[13px] font-bold transition disabled:opacity-60 ${
+            p.asked === asked
+              ? "border-[var(--gold)] bg-[var(--gold)] text-[var(--background)]"
+              : "border-border bg-surface text-foreground hover:border-[var(--gold-soft)]"
+          }`}
+        >
+          {p.words[asked ? 1 : 0]}
+        </button>
+      ))}
     </div>
   );
 }

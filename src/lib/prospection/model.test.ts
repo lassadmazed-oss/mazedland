@@ -16,6 +16,7 @@ import {
   startOfTunisiaDay,
   statusAfter,
   TEAM_ATTESTATION,
+  unansweredQuestions,
 } from "./model";
 import { ASK_AGENCY_AR, ASK_AGENCY_FR, ASK_AR, ASK_FR, SMS_AR, SMS_FR } from "./templates";
 
@@ -129,6 +130,14 @@ describe("readDraft", () => {
     // Read back without a floor (display, sync), a stored value is kept as it is.
     expect(readDraft({ price: 1 })).toMatchObject({ price: 1, priceOnRequest: false });
   });
+
+  it("keeps « المساحة عند الطلب » chosen on purpose, and then no area (2026-12-07)", () => {
+    expect(readDraft({ areaSqm: 120 })).toMatchObject({ areaSqm: 120, areaOnRequest: false });
+    expect(readDraft({ areaOnRequest: true })).toMatchObject({ areaSqm: null, areaOnRequest: true });
+    // The choice wins over a number left in the box.
+    expect(readDraft({ areaOnRequest: true, areaSqm: 120 }, { minArea: 10 })).toMatchObject({ areaSqm: null, areaOnRequest: true });
+    expect(readDraft({ areaOnRequest: "yes" }).areaOnRequest).toBe(false);
+  });
 });
 
 describe("draftToListingBody", () => {
@@ -240,6 +249,45 @@ describe("publishBlockers", () => {
     expect(publishBlockers({ ...base, draft: asked })).toEqual([]);
     expect(publishBlockers({ ...base, draft: asked, onRequestAllowed: true })).toEqual([]);
     expect(publishBlockers({ ...base, draft: asked, onRequestAllowed: false })).toEqual(["no_price"]);
+  });
+
+  it("wants an area where the category asks one, or « المساحة عند الطلب » (2026-12-07)", () => {
+    const noArea = readDraft({ price: 100000 });
+    expect(publishBlockers({ ...base, draft: noArea })).toEqual([]);
+    expect(publishBlockers({ ...base, draft: noArea, areaRequired: true })).toEqual(["no_area"]);
+    expect(publishBlockers({ ...base, draft: readDraft({ price: 100000, areaSqm: 120 }), areaRequired: true })).toEqual([]);
+    const asked = readDraft({ price: 100000, areaOnRequest: true });
+    expect(publishBlockers({ ...base, draft: asked, areaRequired: true })).toEqual([]);
+    expect(publishBlockers({ ...base, draft: asked, areaRequired: true, areaOnRequestAllowed: true })).toEqual([]);
+    // The console's switch off (prospect_area_on_request): the area must be typed.
+    expect(publishBlockers({ ...base, draft: asked, areaRequired: true, areaOnRequestAllowed: false })).toEqual(["no_area"]);
+    // Both figures unknown: both buttons.
+    expect(publishBlockers({ ...base, draft: readDraft({}), areaRequired: true })).toEqual(["no_price", "no_area"]);
+  });
+});
+
+describe("unansweredQuestions (the check at « Publier »)", () => {
+  const flat = [
+    { field_key: "area_sqm", deal_types: null },
+    { field_key: "rooms", deal_types: null },
+  ];
+  const bounds = (k: string, v: unknown) => k === "area_sqm" && Number(v) < 1;
+
+  it("names every required answer missing or impossible", () => {
+    expect(unansweredQuestions(flat, "sale", {}, { areaWaived: false, outOfBounds: bounds })).toEqual(["area_sqm", "rooms"]);
+    expect(unansweredQuestions(flat, "sale", { area_sqm: 0, rooms: 3 }, { areaWaived: false, outOfBounds: bounds })).toEqual(["area_sqm"]);
+    expect(unansweredQuestions(flat, "sale", { area_sqm: 90, rooms: 3 }, { areaWaived: false, outOfBounds: bounds })).toEqual([]);
+  });
+
+  it("lets the area go « عند الطلب », and only the area: the rooms are still asked", () => {
+    expect(unansweredQuestions(flat, "rent", { rooms: 2 }, { areaWaived: true, outOfBounds: bounds })).toEqual([]);
+    expect(unansweredQuestions(flat, "rent", {}, { areaWaived: true, outOfBounds: bounds })).toEqual(["rooms"]);
+  });
+
+  it("asks a question only for the deals it is set for", () => {
+    const saleOnly = [{ field_key: "area_sqm", deal_types: ["sale"] }];
+    expect(unansweredQuestions(saleOnly, "rent", {}, { areaWaived: false, outOfBounds: bounds })).toEqual([]);
+    expect(unansweredQuestions(saleOnly, "sale", {}, { areaWaived: false, outOfBounds: bounds })).toEqual(["area_sqm"]);
   });
 });
 
