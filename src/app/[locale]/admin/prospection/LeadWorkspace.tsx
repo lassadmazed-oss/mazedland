@@ -7,6 +7,7 @@ import { AdminButton } from "@/components/admin/AdminButton";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import { PhotoUploader, type UploadedPhoto } from "@/components/listing/PhotoUploader";
 import { Ltr } from "@/components/ui/Ltr";
+import { LtrNumbers } from "@/components/ui/LtrNumbers";
 import { useSetting } from "@/components/settings/SettingsProvider";
 import { formatDate } from "@/lib/utils";
 import { annoncePhotoUrl } from "@/lib/imageUrl";
@@ -657,7 +658,7 @@ export function LeadWorkspace(props: {
 
           <details className={card}>
             <summary className="cursor-pointer text-[14px] font-extrabold">{t("work.sourceText")}</summary>
-            <p className="mt-3 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-muted">{lead.sourceText}</p>
+            <p dir="auto" className="mt-3 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-muted"><LtrNumbers text={lead.sourceText} /></p>
           </details>
 
           <div className="flex flex-col gap-2 sm:flex-row">

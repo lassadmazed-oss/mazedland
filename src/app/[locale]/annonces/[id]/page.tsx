@@ -13,6 +13,7 @@ import { governorateLabel } from "@/lib/tunisia";
 import { canonicalDelegation, shownDelegation } from "@/lib/delegations";
 import { routing } from "@/i18n/routing";
 import { Ltr } from "@/components/ui/Ltr";
+import { LtrNumbers } from "@/components/ui/LtrNumbers";
 import { PhonePhotos } from "@/components/listing/PhonePhotos";
 import { GalleryMosaic } from "@/components/listing/GalleryMosaic";
 import { LG_UP } from "@/components/ui/HiddenAt";
@@ -897,7 +898,7 @@ export default async function AnnoncePage({
           <li aria-hidden><ChevronRight className="size-3.5 rtl:-scale-x-100" /></li>
           <li><Link href={`/annonces?gov=${encodeURIComponent(l.governorate)}` as never} className="hover:text-foreground">{place}</Link></li>
           <li aria-hidden><ChevronRight className="size-3.5 rtl:-scale-x-100" /></li>
-          <li dir="auto" className="max-w-[40ch] truncate font-semibold text-foreground" aria-current="page">{l.title}</li>
+          <li dir="auto" className="max-w-[40ch] truncate font-semibold text-foreground" aria-current="page"><LtrNumbers text={l.title} /></li>
         </ol>
       </nav>
 
@@ -946,7 +947,7 @@ export default async function AnnoncePage({
 
           {/* break-words: a title can arrive as one unbroken string. */}
           <h1 dir="auto" className="mazed-h2 mt-3 break-words text-[24px] text-foreground lg:text-[30px]">
-            {l.title}
+            <LtrNumbers text={l.title} />
           </h1>
 
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-muted">
@@ -1065,7 +1066,7 @@ export default async function AnnoncePage({
                   it and, unlike `break-word`, also stops it inflating the
                   column's min-content width inside the grid. */}
               <p dir="auto" className="mt-3 max-w-prose whitespace-pre-line text-[15px] leading-relaxed text-foreground/85 [overflow-wrap:anywhere]">
-                {l.description}
+                <LtrNumbers text={l.description} />
               </p>
             </section>
           )}
