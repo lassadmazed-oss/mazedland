@@ -131,8 +131,19 @@ export type Users = {
   by_device_events: Record<string, number>;
 };
 
-async function rpc<T>(admin: SupabaseClient, fn: string, args: Record<string, unknown>): Promise<T> {
-  const { data, error } = await admin.rpc(fn, args);
+/** Postgres « canceling statement due to statement timeout ». */
+const STATEMENT_TIMEOUT = "57014";
+
+export async function rpc<T>(admin: SupabaseClient, fn: string, args: Record<string, unknown>): Promise<T> {
+  let { data, error } = await admin.rpc(fn, args);
+  // The API cuts a statement at 8 s. A first read of a long period can pass it
+  // while the pages come from disk; asked again, they are in memory and the
+  // figures come back in under a second (2026-12-23, analytics_marketplace
+  // on the Overview, which asks ten figures at once). Once, not in a loop.
+  if (error?.code === STATEMENT_TIMEOUT) {
+    qLog.warn(`${fn} timed out, asking once more`);
+    ({ data, error } = await admin.rpc(fn, args));
+  }
   if (error) {
     qLog.error(`${fn} failed: ${error.message}`);
     throw new Error(`${fn}: ${error.message}`);
