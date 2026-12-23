@@ -11,6 +11,7 @@ import { coverPhoto } from "@/lib/listingCover";
 import { FavoriteButton } from "@/components/property/FavoriteButton";
 import { CompareToggle } from "@/components/compare/CompareToggle";
 import { Ltr } from "@/components/ui/Ltr";
+import { LtrNumbers } from "@/components/ui/LtrNumbers";
 import { categoryLabel } from "@/lib/i18n";
 import { governorateLabel } from "@/lib/tunisia";
 import { shownDelegation } from "@/lib/delegations";
@@ -189,7 +190,7 @@ export async function AnnonceCard({
             pick the truncation side: Latin titles ellipsis at the right,
             Arabic titles at the left. */}
         <h3 dir="auto" className="mt-1.5 line-clamp-1 text-[14px] font-semibold leading-snug text-foreground">
-          {listing.title}
+          <LtrNumbers text={listing.title} />
         </h3>
 
         {/* The line that decides whether the card is worth opening. */}

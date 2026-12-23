@@ -9,6 +9,7 @@ import {
   ToggleField, FieldGrid, useAdminAction, paymentKindText, EYEBROW,
 } from "@/components/admin/kit";
 import { Ltr } from "@/components/ui/Ltr";
+import { LtrNumbers } from "@/components/ui/LtrNumbers";
 import { formatDate, formatTND } from "@/lib/utils";
 import { governorateLabel } from "@/lib/tunisia";
 import { mapsUrl } from "@/lib/geo/location";
@@ -147,8 +148,8 @@ export function ListingDetail({
           <ChevronLeft className="size-3.5 rtl:-scale-x-100" strokeWidth={2.4} />
           {t("back")}
         </Link>
-        <h1 className="truncate text-[16px] font-semibold tracking-tight text-foreground">
-          {l.title}
+        <h1 className="truncate text-[16px] font-semibold tracking-tight text-foreground" dir="auto">
+          <LtrNumbers text={l.title} />
         </h1>
         <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-subtle">
           <StatusPill status={l.status} />
@@ -279,7 +280,7 @@ export function ListingDetail({
             </Row>
             {l.description && (
               <Row label={t("description")}>
-                <span className="whitespace-pre-wrap">{l.description}</span>
+                <span className="whitespace-pre-wrap" dir="auto"><LtrNumbers text={l.description} /></span>
               </Row>
             )}
           </Group>

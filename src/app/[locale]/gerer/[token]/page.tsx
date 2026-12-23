@@ -4,6 +4,7 @@ import { Link } from "@/i18n/navigation";
 import { getServiceSupabase } from "@/lib/supabase/admin";
 import { findManagedListing } from "@/lib/prospection/server";
 import { ManageActions } from "./ManageActions";
+import { LtrNumbers } from "@/components/ui/LtrNumbers";
 
 // A private page: it depends on its link alone, and no search engine or referrer may carry it away.
 export const dynamic = "force-dynamic";
@@ -39,7 +40,7 @@ export default async function ManagePage({ params }: { params: Promise<{ locale:
       ) : (
         <div className="rounded-2xl bg-surface p-6 ring-1 ring-border">
           <p className="text-[12px] font-bold uppercase tracking-[0.1em] text-muted">{t("eyebrow")}</p>
-          <h1 dir="auto" className="mt-1 break-words text-[20px] font-extrabold">{listing.title}</h1>
+          <h1 dir="auto" className="mt-1 break-words text-[20px] font-extrabold"><LtrNumbers text={listing.title} /></h1>
           <p className="mt-2 text-[14px] text-muted">{t(`status.${listing.status}`)}</p>
           <ManageActions token={token} status={listing.status} rent={listing.deal_type === "rent"} locale={locale} listingId={listing.id} />
           <p className="mt-6 border-t border-border pt-4 text-[12.5px] leading-relaxed text-muted">{t("account")}</p>

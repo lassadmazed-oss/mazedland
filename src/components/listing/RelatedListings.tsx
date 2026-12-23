@@ -12,6 +12,7 @@ import { governorateLabel } from "@/lib/tunisia";
 import { ArrowRight, BadgeCheck, ImageOff } from "lucide-react";
 import { CardIcon } from "@/components/icons/CardIcons";
 import { LinkBusy } from "@/components/ui/LinkBusy";
+import { LtrNumbers } from "@/components/ui/LtrNumbers";
 import { catalogueHrefFor } from "@/lib/catalog/browse";
 
 /**
@@ -278,7 +279,7 @@ async function Card({
               })}
         </p>
         <h3 dir="auto" className="mt-1.5 line-clamp-1 break-words text-[13.5px] font-semibold leading-snug text-foreground">
-          {listing.title}
+          <LtrNumbers text={listing.title} />
         </h3>
         <p className="mt-1 flex items-center gap-1 text-[12px] text-muted">
           <span>{categoryLabel(cat, locale)}</span>
