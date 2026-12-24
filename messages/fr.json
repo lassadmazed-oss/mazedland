@@ -3856,6 +3856,7 @@
     "prospect_update": "Fiche de Prospection modifiée",
     "prospect_confirm": "Propriétaire confirmé : compte et brouillon créés",
     "prospect_publish": "Annonce du propriétaire mise en ligne par l'équipe",
+    "prospect_delete": "Fiche de Prospection supprimée",
     "prospect_sms": "SMS envoyé au propriétaire",
     "prospect_photo_check": "Photos d'un propriétaire vérifiées",
     "prospect_agency_create": "Agence ajoutée à la liste",
@@ -9085,6 +9086,11 @@
       "smsSent": "SMS envoyé.",
       "declinedHint": "Cette fiche est fermée. Ce numéro ne sera plus contacté ; rouvrez-la seulement si elle a été fermée par erreur.",
       "reopen": "Rouvrir",
+      "delete": "Supprimer la fiche",
+      "deleteTitle": "Supprimer cette fiche ?",
+      "deleteBody": "La fiche quitte la Prospection. Ce qui a été fait reste dans le rapport du jour. Le numéro ne va pas dans « ne pas contacter » : une fiche entrée par erreur peut être recollée.",
+      "deleteBodyYes": "Le brouillon d'annonce créé dans le compte du propriétaire part aussi, avec ses photos. Son compte aussi, s'il ne s'y est jamais connecté et qu'il n'y a rien d'autre.",
+      "deleted": "Fiche supprimée.",
       "history": "Historique",
       "addNote": "Ajouter une note",
       "add": "Ajouter",
@@ -9112,7 +9118,8 @@
         "note": "Note",
         "assigned": "Responsable changé",
         "broker": "Courtier",
-        "interested": "Intéressée"
+        "interested": "Intéressée",
+        "deleted": "Fiche supprimée"
       },
       "errors": {
         "failed": "Ça n'a pas marché. Réessayez.",
@@ -9142,7 +9149,8 @@
         "no_listing": "Il n'y a pas encore d'annonce.",
         "no_photos": "Ajoutez d'abord des photos.",
         "unreadable": "Les photos n'ont pas pu être lues. Renvoyez-les.",
-        "kind_locked": "Le propriétaire a déjà dit oui : ce n'est plus une agence."
+        "kind_locked": "Le propriétaire a déjà dit oui : ce n'est plus une agence.",
+        "listing_live": "Son annonce a déjà été en ligne : elle ne se supprime pas d'ici."
       },
       "contactedDone": "Noté. Il vous reste {n} messages aujourd'hui.",
       "check": {

@@ -11,8 +11,31 @@ import {
   CONFIRMATION_SENT, contactsLeft, isChannel, normalizePhone, readDraft, statusAfter, type EventKind,
 } from "@/lib/prospection/model";
 import {
-  addDoNotContact, addEvent, contactsToday, isDoNotContact, loadOwnLead, syncDraftToListing,
+  addDoNotContact, addEvent, contactsToday, deleteLead, isDoNotContact, loadOwnLead, syncDraftToListing,
 } from "@/lib/prospection/server";
+
+/**
+ * DELETE /api/admin/prospection/leads/:id — « فسخ »: the lead leaves the board
+ * (the owner, 2026-12-24). A member removes their own leads, the owner any.
+ * Not once it is online. What goes with it after a yes: see `deleteLead`.
+ */
+export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const gate = await requireAdmin(req, "prospection");
+  if (gate instanceof NextResponse) return gate;
+  const off = await featureOff("feature_prospection");
+  if (off) return off;
+  const admin = getServiceSupabase();
+  if (!admin) return fail("server_misconfigured", 500);
+  const { id } = await params;
+  // A member removes their own leads only; a colleague's lead answers « not found ».
+  const lead = await loadOwnLead(admin, id, { scopes: gate.scopes, userId: gate.user.id });
+  if (!lead) return NextResponse.json({ error: "not_found" }, { status: 404 });
+
+  const out = await deleteLead(admin, lead, gate.user.id);
+  if (!out.ok) return NextResponse.json({ error: out.error }, { status: out.error === "lead_delete_failed" ? 500 : 409 });
+  logAction(req, gate.user, "prospect.delete", { id, status: lead.status, listing: lead.listing_id, account: out.account });
+  return NextResponse.json(out);
+}
 
 /**
  * PATCH /api/admin/prospection/leads/:id

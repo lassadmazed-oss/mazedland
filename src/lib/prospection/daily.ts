@@ -71,12 +71,13 @@ export async function runDaily(admin: Admin, now: Date = new Date()): Promise<{ 
   const { data: stale } = await admin
     .from("prospect_leads")
     .select("id, status, source_text, phone")
-    .in("status", ["declined", "online"])
+    .in("status", ["declined", "deleted", "online"])
     .lt("updated_at", cutoff)
     .limit(2000);
   const rows = (stale ?? []) as { id: string; status: string; source_text: string; phone: string | null }[];
-  // A declined lead also loses its number (the « ne pas contacter » list keeps it).
-  const declined = rows.filter((r) => r.status === "declined" && (r.source_text !== "—" || r.phone !== null)).map((r) => r.id);
+  // A declined lead also loses its number (the « ne pas contacter » list keeps it); so does a
+  // lead taken off the board (« فسخ », 0240).
+  const declined = rows.filter((r) => (r.status === "declined" || r.status === "deleted") && (r.source_text !== "—" || r.phone !== null)).map((r) => r.id);
   const online = rows.filter((r) => r.status === "online" && r.source_text !== "—").map((r) => r.id);
   if (declined.length > 0) {
     const { error } = await admin.from("prospect_leads").update({ source_text: "—", poster_name: null, source_url: null, phone: null }).in("id", declined);

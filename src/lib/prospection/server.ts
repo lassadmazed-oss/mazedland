@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { getServiceSupabase } from "@/lib/supabase/admin";
 import { audit } from "@/lib/admin/audit";
+import { deleteAccount, deleteListings } from "@/lib/admin/deletion";
 import { callJson } from "@/lib/ai/server";
 import {
   buildSystemPrompt, LISTING_DRAFT_SCHEMA, normalizeListingDraft, type DraftCategory, type ListingDraft,
@@ -19,7 +20,7 @@ import { getSettings } from "@/lib/settings/server";
 import { settleGovernorate } from "@/lib/geo/placeGovernorate";
 import type { TunisianGovernorate } from "@/lib/tunisia";
 import {
-  areaWaived, confirmBlockers, countFigures, dealWord, draftToListingBody, FIGURE_KINDS, fillTemplate, photoPathOf, propertyLine, publishBlockers, readDraft, startOfTunisiaDay, statusAfter, unansweredQuestions,
+  areaWaived, confirmBlockers, countFigures, dealWord, draftToListingBody, dropsLeadAccount, FIGURE_KINDS, fillTemplate, mayDeleteLead, mayDeleteLeadListing, photoPathOf, propertyLine, publishBlockers, readDraft, startOfTunisiaDay, statusAfter, unansweredQuestions,
   type Channel, type ConfirmBlocker, type MemberFigures, type PublishBlocker,
 } from "./model";
 import { addEvent, loadLead, syncLeadWithListing, tokenHash, type LeadRow } from "./online";
@@ -105,10 +106,10 @@ export async function leadWarnings(
       : Promise.resolve({ data: null }),
     // The newest six of each, and the whole count for the number (a number can have eighteen).
     input.phone
-      ? admin.from("prospect_leads").select(OTHER_LEAD_COLUMNS, { count: "exact" }).eq("phone", input.phone).order("created_at", { ascending: false }).limit(6)
+      ? admin.from("prospect_leads").select(OTHER_LEAD_COLUMNS, { count: "exact" }).eq("phone", input.phone).neq("status", "deleted").order("created_at", { ascending: false }).limit(6)
       : Promise.resolve({ data: [], count: 0 }),
     input.sourceUrl
-      ? admin.from("prospect_leads").select(OTHER_LEAD_COLUMNS).eq("source_url", input.sourceUrl).order("created_at", { ascending: false }).limit(6)
+      ? admin.from("prospect_leads").select(OTHER_LEAD_COLUMNS).eq("source_url", input.sourceUrl).neq("status", "deleted").order("created_at", { ascending: false }).limit(6)
       : Promise.resolve({ data: [] }),
   ]);
   const seen = new Map<string, OtherLeadRow>();
@@ -586,4 +587,92 @@ export async function teamFigures(admin: Admin, sinceIso: string, only?: string)
   if (only) q = q.eq("actor_id", only);
   const { data } = await q.limit(20_000);
   return countFigures((data ?? []) as { actor_id: string; kind: string }[]);
+}
+
+// ── « فسخ »: a lead taken off the board ─────────────────────────────────────
+
+export type LeadDeletion =
+  | { ok: true; listing: "deleted" | "failed" | null; account: "deleted" | "kept" | "failed" | null }
+  | { ok: false; error: "wrong_step" | "listing_live" | "lead_delete_failed" };
+
+/**
+ * « فسخ » (the owner, 2026-12-24): the lead leaves the board.
+ *
+ * Not erased: its status becomes « deleted » (0240) and every screen leaves it
+ * out, while its events stay, because the day's report and the daily message
+ * cap count them. The number does not go on the « ne pas contacter » list: a
+ * lead typed by mistake can be pasted again.
+ *
+ * After a yes there is more to undo. The draft annonce made in the owner's
+ * account goes with its photos (never one that was ever public), and the
+ * account itself goes when nothing else of it exists (dropsLeadAccount).
+ */
+export async function deleteLead(admin: Admin, lead: LeadRow, actorId: string): Promise<LeadDeletion> {
+  if (!mayDeleteLead(lead.status)) return { ok: false, error: "wrong_step" };
+
+  let reference: string | null = null;
+  if (lead.listing_id) {
+    const { data: listing } = await admin.from("listings").select("status, published_at, reference").eq("id", lead.listing_id).maybeSingle();
+    if (listing && !mayDeleteLeadListing(listing as { status: string; published_at: string | null })) return { ok: false, error: "listing_live" };
+    reference = (listing?.reference as string | null | undefined) ?? null;
+  }
+
+  // The lead lets go of the annonce and the account first: it points at both, with no cascade.
+  // Written only while still not online, in case it went online since it was read.
+  const { data: moved, error } = await admin
+    .from("prospect_leads")
+    .update({ status: "deleted", listing_id: null, seller_id: null, follow_up_at: null })
+    .eq("id", lead.id)
+    .not("status", "in", "(online,deleted)")
+    .select("id");
+  if (error) return { ok: false, error: "lead_delete_failed" };
+  if (!moved || moved.length === 0) return { ok: false, error: "wrong_step" };
+
+  let listing: "deleted" | "failed" | null = null;
+  if (lead.listing_id) {
+    const gone = await deleteListings(admin, [lead.listing_id]);
+    listing = gone.error ? "failed" : "deleted";
+    if (gone.error) pLog.error("lead delete: annonce left in place", { lead: lead.id, listing: lead.listing_id, error: String(gone.error) });
+  }
+
+  let account: "deleted" | "kept" | "failed" | null = null;
+  if (lead.seller_id && listing !== "failed") {
+    const sellerId = lead.seller_id;
+    const count = (r: { count: number | null }) => r.count ?? 0;
+    const head = { count: "exact" as const, head: true };
+    const [user, profile, listings, otherLeads, requests, shops, memberships, payments] = await Promise.all([
+      admin.auth.admin.getUserById(sellerId),
+      admin.from("profiles").select("role").eq("id", sellerId).maybeSingle(),
+      admin.from("listings").select("id", head).eq("seller_id", sellerId),
+      admin.from("prospect_leads").select("id", head).eq("seller_id", sellerId),
+      admin.from("property_requests").select("id", head).eq("user_id", sellerId),
+      admin.from("shops").select("id", head).eq("owner_id", sellerId),
+      admin.from("shop_members").select("user_id", head).eq("user_id", sellerId),
+      admin.from("payments").select("id", head).eq("user_id", sellerId),
+    ]);
+    const readFailed = user.error || profile.error || [listings, otherLeads, requests, shops, memberships, payments].some((r) => r.error);
+    const drop =
+      !readFailed &&
+      !!profile.data &&
+      dropsLeadAccount({
+        signedIn: !!user.data.user?.last_sign_in_at,
+        isAdmin: profile.data.role === "admin",
+        listings: count(listings),
+        otherLeads: count(otherLeads),
+        requests: count(requests),
+        shops: count(shops),
+        memberships: count(memberships),
+        payments: count(payments),
+      });
+    if (!drop) account = "kept";
+    else {
+      const out = await deleteAccount(admin, sellerId, actorId);
+      account = out.ok ? "deleted" : "failed";
+      if (!out.ok) pLog.error("lead delete: account left in place", { lead: lead.id, seller: sellerId });
+    }
+  }
+
+  const note = [lead.status, reference, account === "deleted" ? "account" : null].filter(Boolean).join(" · ");
+  await addEvent(admin, lead.id, actorId, "deleted", { note });
+  return { ok: true, listing, account };
 }
