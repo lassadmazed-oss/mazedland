@@ -47,7 +47,7 @@ export type Outcome = (typeof OUTCOMES)[number];
 
 export const EVENT_KINDS = [
   "created", "contacted", "no_answer", "thinking", "interested", "refused", "wrong_number",
-  "confirmed", "published", "sms", "note", "assigned", "broker",
+  "confirmed", "published", "sms", "note", "assigned", "broker", "deleted",
 ] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
 
@@ -56,6 +56,44 @@ export type EventKind = (typeof EVENT_KINDS)[number];
  * sent. It is a « note » event (no new kind, no migration) with the channel it
  * went by; the screens show it under its own name through `shownKind`.
  */
+// ── « فسخ »: a lead taken off the board (0240) ─────────────────────────────────
+
+/**
+ * Every lead can leave the board until its annonce is online: one that went
+ * online is an annonce on the site, and the site's own tools handle it.
+ */
+export function mayDeleteLead(status: string): boolean {
+  return status !== "online" && status !== "deleted";
+}
+
+/** The annonce made at the yes goes with the lead while it never was public. */
+export const DELETABLE_LISTING_STATUSES = ["draft", "pending_review", "rejected", "archived"] as const;
+export function mayDeleteLeadListing(l: { status: string; published_at: string | null }): boolean {
+  return (DELETABLE_LISTING_STATUSES as readonly string[]).includes(l.status) && !l.published_at;
+}
+
+/**
+ * The account made on the owner's number at the yes goes too when nothing
+ * else of it exists: the person never signed in, it holds no other annonce,
+ * lead, demande, agence, agence place or payment, and it is not the team's.
+ * Otherwise it is somebody's and it stays.
+ */
+export function dropsLeadAccount(a: {
+  signedIn: boolean;
+  isAdmin: boolean;
+  listings: number;
+  otherLeads: number;
+  requests: number;
+  shops: number;
+  memberships: number;
+  payments: number;
+}): boolean {
+  return (
+    !a.signedIn && !a.isAdmin && a.listings === 0 && a.otherLeads === 0 &&
+    a.requests === 0 && a.shops === 0 && a.memberships === 0 && a.payments === 0
+  );
+}
+
 export const CONFIRMATION_SENT = "confirmation_sent";
 
 /** The label key of an event: a « note » carrying CONFIRMATION_SENT reads as its own kind. */

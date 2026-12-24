@@ -101,6 +101,7 @@ export async function loadPhoneCard(admin: Admin, key: string, viewer: { scopes:
             .from("prospect_leads")
             .select("id, status, created_at, poster_name, listing_id, created_by")
             .ilike("phone", like)
+            .neq("status", "deleted")
             .order("created_at", { ascending: false })
             .limit(50);
         })()

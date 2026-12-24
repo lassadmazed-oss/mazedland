@@ -49,7 +49,8 @@ export const LEAD_COLUMNS =
   "id, status, phone, poster_name, source_url, source_text, language, draft, is_broker, assigned_to, created_by, follow_up_at, outcome, confirmation_text, confirmation_channel, confirmed_at, confirmed_by, seller_id, listing_id, published_at, sms_sent_at, sms_error, created_at, updated_at";
 
 export async function loadLead(admin: Admin, id: string): Promise<LeadRow | null> {
-  const { data } = await admin.from("prospect_leads").select(LEAD_COLUMNS).eq("id", id).maybeSingle();
+  // A lead taken off the board (« فسخ », 0240) is gone for every screen and route.
+  const { data } = await admin.from("prospect_leads").select(LEAD_COLUMNS).eq("id", id).neq("status", "deleted").maybeSingle();
   return (data as LeadRow | null) ?? null;
 }
 

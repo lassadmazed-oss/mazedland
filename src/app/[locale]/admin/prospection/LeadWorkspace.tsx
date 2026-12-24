@@ -5,6 +5,8 @@ import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { AdminButton } from "@/components/admin/AdminButton";
 import { StatusBadge } from "@/components/admin/StatusBadge";
+import { Confirm } from "@/components/admin/kit";
+import { useToast } from "@/components/ui/Toast";
 import { PhotoUploader, type UploadedPhoto } from "@/components/listing/PhotoUploader";
 import { Ltr } from "@/components/ui/Ltr";
 import { LtrNumbers } from "@/components/ui/LtrNumbers";
@@ -17,7 +19,7 @@ import {
   CHANNELS, confirmBlockers, looksLikeAgency, publishBlockers, type Channel, type LeadStatus,
 } from "@/lib/prospection/model";
 import type { Warnings } from "@/lib/prospection/server";
-import { Check, CircleAlert, Copy, ExternalLink, MessageCircle, Phone, Search, Star } from "lucide-react";
+import { Check, CircleAlert, Copy, ExternalLink, MessageCircle, Phone, Search, Star, Trash2 } from "lucide-react";
 
 export type WorkspaceEvent = { id: string; kind: string; channel: string | null; note: string | null; by: string | null; at: string };
 
@@ -101,6 +103,8 @@ export function LeadWorkspace(props: {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const { toast } = useToast();
 
   // ── the draft, as typed ──
   const [phone, setPhone] = useState(lead.phone ?? "");
@@ -294,6 +298,20 @@ export function LeadWorkspace(props: {
       const r = await call(`${base}/sms`, "POST");
       router.refresh();
       return r.ok ? { tone: "ok", text: t("work.smsSent") } : { tone: "bad", text: errorText((r.json.sms as { error?: string } | undefined)?.error ?? r.json.error) };
+    });
+
+  const removeLead = () =>
+    run("delete", async () => {
+      const r = await call(base, "DELETE");
+      if (!r.ok) {
+        setConfirmDelete(false);
+        return { tone: "bad", text: errorText(r.json.error) };
+      }
+      // Closed at once: a second click while the board loads would answer « not found ».
+      setConfirmDelete(false);
+      toast(t("work.deleted"), "success");
+      router.push("/admin/prospection");
+      return null;
     });
 
   const reopen = () =>
@@ -963,6 +981,30 @@ export function LeadWorkspace(props: {
           ))}
         </ul>
       </details>
+
+      {/* ── « فسخ » (the owner, 2026-12-24): a lead that will go no further leaves the board ── */}
+      {lead.status !== "online" ? (
+        <div className="mt-5 flex justify-end">
+          <AdminButton variant="danger" size="md" icon={<Trash2 className="size-4" />} onClick={() => setConfirmDelete(true)}>
+            {t("work.delete")}
+          </AdminButton>
+        </div>
+      ) : null}
+      <Confirm
+        open={confirmDelete}
+        title={t("work.deleteTitle")}
+        body={
+          <>
+            {t("work.deleteBody")}
+            {/* Confirm puts the body in a <p>: a line break, not a second paragraph. */}
+            {lead.listingId ? <><br /><br />{t("work.deleteBodyYes")}</> : null}
+          </>
+        }
+        confirmLabel={t("work.delete")}
+        pending={busy === "delete"}
+        onCancel={() => setConfirmDelete(false)}
+        onConfirm={() => void removeLead()}
+      />
     </div>
   );
 }

@@ -5,6 +5,9 @@ import {
   contactsLeft,
   dealWord,
   draftToListingBody,
+  dropsLeadAccount,
+  mayDeleteLead,
+  mayDeleteLeadListing,
   extractPhones,
   fillTemplate,
   looksLikeAgency,
@@ -459,5 +462,36 @@ describe("the first message", () => {
     expect(dealWord("rent", "ar")).toBe("للكراء");
     expect(dealWord("sale", "fr")).toBe("à vendre");
     expect(dealWord("rent", "fr")).toBe("à louer");
+  });
+});
+
+describe("« فسخ »: taking a lead off the board", () => {
+  it("removes any lead until it is online", () => {
+    for (const s of ["to_contact", "contacted", "confirmed", "declined"]) expect(mayDeleteLead(s)).toBe(true);
+    expect(mayDeleteLead("online")).toBe(false);
+    expect(mayDeleteLead("deleted")).toBe(false);
+  });
+
+  it("takes the annonce made at the yes only while it never was public", () => {
+    expect(mayDeleteLeadListing({ status: "draft", published_at: null })).toBe(true);
+    expect(mayDeleteLeadListing({ status: "pending_review", published_at: null })).toBe(true);
+    expect(mayDeleteLeadListing({ status: "rejected", published_at: null })).toBe(true);
+    expect(mayDeleteLeadListing({ status: "published", published_at: "2026-12-01T10:00:00Z" })).toBe(false);
+    expect(mayDeleteLeadListing({ status: "sold", published_at: null })).toBe(false);
+    // Archived after it was online: it was public, it stays.
+    expect(mayDeleteLeadListing({ status: "archived", published_at: "2026-11-01T10:00:00Z" })).toBe(false);
+  });
+
+  it("takes the account only when nothing else of it exists", () => {
+    const untouched = { signedIn: false, isAdmin: false, listings: 0, otherLeads: 0, requests: 0, shops: 0, memberships: 0, payments: 0 };
+    expect(dropsLeadAccount(untouched)).toBe(true);
+    expect(dropsLeadAccount({ ...untouched, signedIn: true })).toBe(false);
+    expect(dropsLeadAccount({ ...untouched, isAdmin: true })).toBe(false);
+    expect(dropsLeadAccount({ ...untouched, listings: 1 })).toBe(false);
+    expect(dropsLeadAccount({ ...untouched, otherLeads: 1 })).toBe(false);
+    expect(dropsLeadAccount({ ...untouched, requests: 1 })).toBe(false);
+    expect(dropsLeadAccount({ ...untouched, shops: 1 })).toBe(false);
+    expect(dropsLeadAccount({ ...untouched, memberships: 1 })).toBe(false);
+    expect(dropsLeadAccount({ ...untouched, payments: 1 })).toBe(false);
   });
 });

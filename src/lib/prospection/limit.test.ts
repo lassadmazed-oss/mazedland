@@ -34,7 +34,7 @@ type Table = Record<string, unknown>;
 function fakeAdmin(tables: Table, rpc?: (fn: string, args: Record<string, unknown>) => unknown) {
   const from = (table: string) => {
     const q: Record<string, unknown> = {};
-    for (const m of ["select", "eq", "limit", "in", "order"]) q[m] = () => q;
+    for (const m of ["select", "eq", "neq", "limit", "in", "order"]) q[m] = () => q;
     q.maybeSingle = async () => ({ data: tables[table] ?? null });
     q.then = (resolve: (v: unknown) => unknown) => Promise.resolve({ data: Array.isArray(tables[table]) ? tables[table] : [], error: null }).then(resolve);
     return q;
