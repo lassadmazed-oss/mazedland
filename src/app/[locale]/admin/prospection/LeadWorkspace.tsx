@@ -307,6 +307,8 @@ export function LeadWorkspace(props: {
         setConfirmDelete(false);
         return { tone: "bad", text: errorText(r.json.error) };
       }
+      // Closed at once: a second click while the board loads would answer « not found ».
+      setConfirmDelete(false);
       toast(t("work.deleted"), "success");
       router.push("/admin/prospection");
       return null;
